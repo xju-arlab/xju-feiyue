@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-09T04:33:37Z",
-  "updated_at": "2026-11-25T12:05:32Z",
+  "updated_at": "2026-12-01T09:56:34Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -65,9 +65,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "79dcfddaedafac9b35fcc6eba816dce36b32f94138fa6441c200ed64058ae1a2",
-      "size": 170652,
-      "normalized_sha256": "79dcfddaedafac9b35fcc6eba816dce36b32f94138fa6441c200ed64058ae1a2"
+      "sha256": "88a4dae0f5bb0381c1077e32ed88b71308b2394b68c17ebe49ef86910b6508c3",
+      "size": 170716,
+      "normalized_sha256": "88a4dae0f5bb0381c1077e32ed88b71308b2394b68c17ebe49ef86910b6508c3"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -535,9 +535,9 @@
     },
     "backend/app/schemas/homeworks.py": {
       "role": "index",
-      "sha256": "58281ea5bc850ce5c69a9551560f8f60e9d5b27dd2b7e03c71ee372fce07f530",
+      "sha256": "3d4e74e0176b90cb4ac85c9ac94fbd84b94ac85b901865568b5479564cea92c3",
       "size": 2739,
-      "normalized_sha256": "58281ea5bc850ce5c69a9551560f8f60e9d5b27dd2b7e03c71ee372fce07f530"
+      "normalized_sha256": "3d4e74e0176b90cb4ac85c9ac94fbd84b94ac85b901865568b5479564cea92c3"
     },
     "backend/app/schemas/interaction.py": {
       "role": "index",
@@ -833,9 +833,9 @@
     },
     "backend/app/tests/test_homeworks.py": {
       "role": "observe",
-      "sha256": "2c53213ba91e9d21d885699f6910e7a215bffaf6061e5e9944ae520dd17bd330",
-      "size": 17185,
-      "normalized_sha256": "2c53213ba91e9d21d885699f6910e7a215bffaf6061e5e9944ae520dd17bd330"
+      "sha256": "9a606c47237b4d6c2151455deb9451e5f2f0bd41a3ead3392ab6ef88f46e9b0d",
+      "size": 17893,
+      "normalized_sha256": "9a606c47237b4d6c2151455deb9451e5f2f0bd41a3ead3392ab6ef88f46e9b0d"
     },
     "backend/app/tests/test_image_upload.py": {
       "role": "observe",
@@ -3096,9 +3096,9 @@
     },
     "frontend/src/features/class/components/homework/NewHomeworkDialog.tsx": {
       "role": "index",
-      "sha256": "54e8753288dc41e6f8b05f43a48c103bafb33bb7c40d6058cafbcf7e71dda72a",
-      "size": 6498,
-      "normalized_sha256": "54e8753288dc41e6f8b05f43a48c103bafb33bb7c40d6058cafbcf7e71dda72a"
+      "sha256": "0917af81814af0373b331ba135e7d6c30b468bfba14bb170321884257f78cc94",
+      "size": 6490,
+      "normalized_sha256": "0917af81814af0373b331ba135e7d6c30b468bfba14bb170321884257f78cc94"
     },
     "frontend/src/features/class/components/homework/helpers.ts": {
       "role": "index",

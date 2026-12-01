@@ -120,7 +120,7 @@ report.py[FS5T]: F:定义举报原因、处置动作、审计与屏蔽输出 | R
 school.py[FB5S]: F:定义院校导师、招生名额、评价与采集追踪数据 | R:code:backend/app/routes/schools.py | A:AdvisorRow,AdvisorDetail,SchoolsMeta,PaginatedAdvisors | S:使用snake_case与参考库前端契约一致
 uploads.py[FN5T]: F:定义图片地址和文档附件上传结果 | R:code:backend/app/routes/uploads.py | A:UploadedImage,UploadedFile | S:附件预览由扩展名判断，响应不提供MIME
 user.py[FI6S]: F:定义登录、本人资料、密码修改与权限展示字段 | R:code:backend/app/services/auth.py | A:UserOut,LoginIn,LoginOut,UserMeUpdate,PasswordChangeIn | S:联系方式仅用于本人资料，公开作者使用NoteAuthorOut
-homeworks.py[FB6T]: F:定义作业发布和收件契约，包括必交题号与批次文件反馈 | R:code:backend/app/schemas/_base.py | A:HomeworkCreateIn,HomeworkOut,HomeworkRecordsOut,SubmissionOut | S:截止时间须含时区；题号匹配Xiti章号_题号且唯一；可空批次字段兼容单文件
+homeworks.py[FB6T]: F:定义作业发布、提交反馈和收件记录的接口契约 | R:code:backend/app/schemas/_base.py,code:backend/app/routes/homeworks.py | A:HomeworkCreateIn,HomeworkOut,HomeworkRecordsOut,SubmissionOut | S:截止时间须含时区；按题作业须有1至12个唯一的Xiti章号_题号，省略题号沿用单文件模式
 
 ===/Users/winbeau/Developer/orgs/xju-feiyue/backend/app/services/===
 ai_compose.py[IA7S]: F:将写作操作转换为DeepSeek请求并计算文本差异 | R:code:backend/app/services/diff.py,code:backend/app/settings.py | A:compose,stream_chunks,summarize_or_fallback,build_prompt | S:dry-run回显原文；自动摘要失败回退本地摘要；流式响应限300 tokens
@@ -914,6 +914,6 @@ HomeworkBadges.tsx[CU4T]: F:以课程稳定配色和小圆角标签呈现课程�
 HomeworkRecords.tsx[AU6S]: F:展示收件抽屉、命名规则和单人或全班下载入口 | R:code:frontend/src/features/class/hooks/useHomeworks.ts,code:frontend/src/api/endpoints/homeworks.ts | A:HomeworkRecords | S:批次用包数占据同一记录行；姓名不重复学号，窄屏表格独立横滚
 HomeworkRow.tsx[AU6M]: F:实现作业行选择与拖拽、逐题反馈、移除和确认上传 | R:code:frontend/src/features/class/components/homework/helpers.ts,code:frontend/src/features/class/components/homework/HomeworkTab.tsx | A:HomeworkRow,PendingHomework | S:仅分题任务启用多选；上传时锁定编辑；取消不影响已保存的提交
 HomeworkTab.tsx[AB7M]: F:编排作业收发筛选、文件选取和整批上传状态 | R:code:frontend/src/features/class/hooks/useHomeworks.ts,code:frontend/src/features/class/components/homework/HomeworkRow.tsx,code:frontend/src/api/endpoints/homeworks.ts | A:HomeworkTab | S:同题后续选择替换待传文件；不同任务分别持有待传状态；卸载取消请求，背景拖放阻止导航
-NewHomeworkDialog.tsx[AU6S]: F:收集作业课程、实验号、日期与单文件或Android分题规则 | R:code:frontend/src/api/endpoints/homeworks.ts,code:frontend/src/features/class/hooks/useHomeworks.ts | A:NewHomeworkDialog | S:日期按北京时区录入；分题模式需2至12个唯一题号，姓名后紧跟题号
+NewHomeworkDialog.tsx[AU6S]: F:收集课程、实验号、截止时间和提交规则并发布班级作业 | R:code:frontend/src/api/endpoints/homeworks.ts,code:frontend/src/features/class/hooks/useHomeworks.ts | A:NewHomeworkDialog | S:日期按北京时区录入；Android按题模式允许1至12个唯一题号，ZIP命名中姓名后紧跟题号
 helpers.ts[CU5T]: F:格式化作业时间大小并预查单文件或分题批次名称和缺题 | R:code:frontend/src/api/schemas/homework.ts | A:validateHomeworkFile,validateHomeworkBatch,matchQuestion,formatHomeworkTime,isFileDrag | S:按服务端下发的完整前缀比对NFC文件名，不拆班级连字符；内容校验由后端进行
 homework.css[FU4L]: F:为作业列表、批量反馈、发布表单和收件抽屉提供样式 | R:code:frontend/src/styles/tokens.css,code:frontend/src/features/class/components/homework/HomeworkRow.tsx | A:hw-*样式类 | S:学生行在窄屏重排，收件表独立横滚；多行错误按题显示

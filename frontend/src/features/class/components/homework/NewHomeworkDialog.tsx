@@ -45,12 +45,12 @@ export function NewHomeworkDialog({ open, onOpenChange, className, courses }: Pr
       .filter(Boolean)
     if (
       batch &&
-      (questions.length < 2 ||
+      (questions.length === 0 ||
         questions.length > 12 ||
         new Set(questions).size !== questions.length ||
         questions.some((question) => !/^Xiti[1-9][0-9]{0,2}_[1-9][0-9]{0,2}$/.test(question)))
     ) {
-      setError('请输入 2–12 个不同的题号，例如 Xiti2_1、Xiti2_2')
+      setError('请输入 1–12 个不同的题号，例如 Xiti3_1')
       return
     }
     setBusy(true)

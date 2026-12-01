@@ -19,7 +19,7 @@ class HomeworkCreateIn(CamelModel):
     due_at: AwareDatetime
     naming_class: str = Field(min_length=1, max_length=80)
     naming_order: NamingOrder = "class-id-name"
-    required_questions: list[str] | None = Field(default=None, min_length=2, max_length=12)
+    required_questions: list[str] | None = Field(default=None, min_length=1, max_length=12)
 
     @field_validator("required_questions")
     @classmethod

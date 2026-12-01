@@ -108,6 +108,23 @@ async def test_android_batch_checks_all_questions_and_preserves_previous_set(cli
             assert archive.read(name) == original
 
 
+async def test_android_batch_accepts_a_single_question(client, class_setup):
+    question = "Xiti3_1"
+    task = await publish(client, experimentNo=3, requiredQuestions=[question])
+    assert task["requiredQuestions"] == [question]
+
+    filename = f"计算机24-3_20240001002_成员乙{question}.zip"
+    submitted = await client.put(
+        f"{ROOT}/{task['id']}/submission/batch",
+        headers=auth("20240001002"),
+        files={"files": (filename, android_zip(question))},
+    )
+    assert submitted.status_code == 200, submitted.text
+    assert [(file["question"], file["filename"]) for file in submitted.json()["files"]] == [
+        (question, filename)
+    ]
+
+
 def test_android_package_checks_modern_and_legacy_project_names():
     question = "Xiti2_1"
     gradle = """
@@ -186,6 +203,7 @@ async def test_publish_permissions_and_shape(client, class_setup):
         {"experimentNo": 0},
         {"namingOrder": "anything"},
         {"dueAt": "2026-11-12T23:59"},
+        {"requiredQuestions": []},
     ],
 )
 async def test_publish_validates_input(client, class_setup, change):
