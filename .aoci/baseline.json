@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-09T04:33:37Z",
-  "updated_at": "2026-12-01T10:09:08Z",
+  "updated_at": "2026-12-01T10:26:05Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -65,9 +65,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "dbca3ede62aaa5bb08e17195bd3ed8574373f9139a5d26c2994076c4b150d707",
-      "size": 170823,
-      "normalized_sha256": "dbca3ede62aaa5bb08e17195bd3ed8574373f9139a5d26c2994076c4b150d707"
+      "sha256": "f7ba76f70d173fc7eb2eb7e8afd4d0b484f574d46081eccfd7ba4d0dca244043",
+      "size": 170832,
+      "normalized_sha256": "f7ba76f70d173fc7eb2eb7e8afd4d0b484f574d46081eccfd7ba4d0dca244043"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -3078,9 +3078,9 @@
     },
     "frontend/src/features/class/components/homework/HomeworkRow.tsx": {
       "role": "index",
-      "sha256": "7e67dc272b763bc2522ff24e229a05f26615d1ed26782897e15e518306341b13",
-      "size": 9763,
-      "normalized_sha256": "7e67dc272b763bc2522ff24e229a05f26615d1ed26782897e15e518306341b13"
+      "sha256": "5381ff13dd669c4e964a5c29c0288287488f42c1ab1cc7c88c0fe51e2833e286",
+      "size": 9755,
+      "normalized_sha256": "5381ff13dd669c4e964a5c29c0288287488f42c1ab1cc7c88c0fe51e2833e286"
     },
     "frontend/src/features/class/components/homework/HomeworkTab.test.tsx": {
       "role": "observe",
@@ -3108,9 +3108,9 @@
     },
     "frontend/src/features/class/components/homework/homework.css": {
       "role": "index",
-      "sha256": "2ecb5115f2911d46a6ff03a462bf3725ac51b73757f1d4ec0400bd6ae7bdb903",
-      "size": 15223,
-      "normalized_sha256": "2ecb5115f2911d46a6ff03a462bf3725ac51b73757f1d4ec0400bd6ae7bdb903"
+      "sha256": "2833e630817a5574741bd4a0be0413c211055bdcd72a7ad5bace88f6066b94f6",
+      "size": 15461,
+      "normalized_sha256": "2833e630817a5574741bd4a0be0413c211055bdcd72a7ad5bace88f6066b94f6"
     },
     "frontend/src/features/class/components/mission/MissionBar.tsx": {
       "role": "index",

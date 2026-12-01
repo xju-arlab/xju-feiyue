@@ -61,6 +61,8 @@ export function HomeworkRow({
     questions.length === 1 && h.title === questions[0]
       ? '提交 1 个 ZIP'
       : `每题一个 ZIP · ${questions.join('、')}`
+  const submissionHint =
+    !pending && h.submission?.files ? `已交 ${h.submission.files.length} 个 ZIP` : questionHint
   const hasCacheWarning = h.submission?.files?.some((file) => file.warnings.length > 0)
   const AssignmentIcon = batch ? FileArchive : FileText
   const choose = () => {
@@ -108,17 +110,15 @@ export function HomeworkRow({
             <AssignmentIcon size={17} strokeWidth={1.65} aria-hidden />
           </span>
           <div className="hw-assignment-info">
-            <h3 className="hw-name">{title}</h3>
-            <div className="hw-assignment-meta">
-              <CourseTag course={h.course} />
-              {batch && (
-                <span className="hw-assignment-rule" title={example}>
-                  {!pending && h.submission?.files
-                    ? `已交 ${h.submission.files.length} 个 ZIP`
-                    : questionHint}
-                </span>
-              )}
-            </div>
+            <h3 className="hw-name" title={title}>
+              {title}
+            </h3>
+            <CourseTag course={h.course} />
+            {batch && (
+              <span className="hw-assignment-rule" title={`${submissionHint} · ${example}`}>
+                {submissionHint}
+              </span>
+            )}
           </div>
         </div>
         <div className="hw-assignment-status">

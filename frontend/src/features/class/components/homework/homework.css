@@ -195,11 +195,11 @@
   grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 12px 18px;
-  padding: 14px var(--hw-card-inset);
+  padding: 10px var(--hw-card-inset);
 }
 .hw-assignment {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   min-width: 0;
 }
@@ -213,9 +213,16 @@
   color: var(--color-text-muted);
 }
 .hw-assignment-info {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
   min-width: 0;
 }
-.hw-assignment-meta,
+.hw-assignment-info .hw-course {
+  flex-shrink: 0;
+  max-width: 40%;
+}
 .hw-assignment-status {
   display: flex;
   flex-wrap: wrap;
@@ -223,13 +230,22 @@
   gap: 5px 10px;
   min-width: 0;
 }
-.hw-assignment-meta {
-  margin-top: 5px;
-}
 .hw-assignment-rule,
 .hw-cache-note {
   color: var(--color-text-muted);
   font-size: 12px;
+}
+.hw-name,
+.hw-assignment-rule {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hw-assignment-rule {
+  flex-shrink: 4;
+}
+.hw-cache-note {
   overflow-wrap: anywhere;
 }
 .hw-name {
@@ -237,7 +253,6 @@
   line-height: 1.4;
   font-weight: 600;
   margin: 0;
-  overflow-wrap: anywhere;
 }
 .hw-time {
   display: inline-flex;
@@ -691,10 +706,12 @@
   }
   .hw-line {
     grid-template-columns: minmax(0, 1fr) auto;
-    padding-block: 12px;
   }
   .hw-assignment {
     grid-column: 1 / -1;
+  }
+  .hw-assignment-info {
+    gap: 7px;
   }
   .hw-name {
     font-size: 14px;
