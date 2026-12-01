@@ -315,13 +315,6 @@ export function HomeworkTab({ className }: { className: string }) {
         </div>
       ) : (
         <div className="hw-list">
-          <div className="hw-columns" aria-hidden>
-            <span>课程</span>
-            <span>实验</span>
-            <span>截止时间</span>
-            <span>状态</span>
-            <span>提交</span>
-          </div>
           {items.map((h) => (
             <HomeworkRow
               key={h.id}
@@ -352,7 +345,9 @@ export function HomeworkTab({ className }: { className: string }) {
             />
           ))}
           {!items.length && (
-            <p className="hw-empty">{data.items.length ? '没有匹配的作业' : '暂无作业'}</p>
+            <p className="class-item hw-empty">
+              {data.items.length ? '没有匹配的作业' : '暂无作业'}
+            </p>
           )}
         </div>
       )}

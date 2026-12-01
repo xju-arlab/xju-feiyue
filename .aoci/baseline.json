@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-09T04:33:37Z",
-  "updated_at": "2026-12-01T09:56:34Z",
+  "updated_at": "2026-12-01T10:09:08Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -65,9 +65,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "88a4dae0f5bb0381c1077e32ed88b71308b2394b68c17ebe49ef86910b6508c3",
-      "size": 170716,
-      "normalized_sha256": "88a4dae0f5bb0381c1077e32ed88b71308b2394b68c17ebe49ef86910b6508c3"
+      "sha256": "dbca3ede62aaa5bb08e17195bd3ed8574373f9139a5d26c2994076c4b150d707",
+      "size": 170823,
+      "normalized_sha256": "dbca3ede62aaa5bb08e17195bd3ed8574373f9139a5d26c2994076c4b150d707"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -3078,9 +3078,9 @@
     },
     "frontend/src/features/class/components/homework/HomeworkRow.tsx": {
       "role": "index",
-      "sha256": "03ba413ec1aa3ac59589b4ee9eb004b65bd552861f90e8c0a0baf8c447106820",
-      "size": 9281,
-      "normalized_sha256": "03ba413ec1aa3ac59589b4ee9eb004b65bd552861f90e8c0a0baf8c447106820"
+      "sha256": "7e67dc272b763bc2522ff24e229a05f26615d1ed26782897e15e518306341b13",
+      "size": 9763,
+      "normalized_sha256": "7e67dc272b763bc2522ff24e229a05f26615d1ed26782897e15e518306341b13"
     },
     "frontend/src/features/class/components/homework/HomeworkTab.test.tsx": {
       "role": "observe",
@@ -3090,9 +3090,9 @@
     },
     "frontend/src/features/class/components/homework/HomeworkTab.tsx": {
       "role": "index",
-      "sha256": "dbb6283a456b392b1be1be2951645768ff5d2c4bd99029933a77ef8f408e2ee7",
-      "size": 13520,
-      "normalized_sha256": "dbb6283a456b392b1be1be2951645768ff5d2c4bd99029933a77ef8f408e2ee7"
+      "sha256": "fc25c339e598afb413e0c436b5442277cfc6c6905f14bec89cc5f005c29d4690",
+      "size": 13325,
+      "normalized_sha256": "fc25c339e598afb413e0c436b5442277cfc6c6905f14bec89cc5f005c29d4690"
     },
     "frontend/src/features/class/components/homework/NewHomeworkDialog.tsx": {
       "role": "index",
@@ -3108,9 +3108,9 @@
     },
     "frontend/src/features/class/components/homework/homework.css": {
       "role": "index",
-      "sha256": "21e0a72fe7a9f5a8953a676fb63304819875ac685eeefaea8ceb66ca454cb131",
-      "size": 15420,
-      "normalized_sha256": "21e0a72fe7a9f5a8953a676fb63304819875ac685eeefaea8ceb66ca454cb131"
+      "sha256": "2ecb5115f2911d46a6ff03a462bf3725ac51b73757f1d4ec0400bd6ae7bdb903",
+      "size": 15223,
+      "normalized_sha256": "2ecb5115f2911d46a6ff03a462bf3725ac51b73757f1d4ec0400bd6ae7bdb903"
     },
     "frontend/src/features/class/components/mission/MissionBar.tsx": {
       "role": "index",

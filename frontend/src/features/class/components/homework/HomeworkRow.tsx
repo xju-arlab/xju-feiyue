@@ -1,5 +1,14 @@
 import { useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, Loader2, Upload, X } from 'lucide-react'
+import {
+  AlertCircle,
+  CheckCircle2,
+  Clock3,
+  FileArchive,
+  FileText,
+  Loader2,
+  Upload,
+  X,
+} from 'lucide-react'
 import type { Homework } from '@/api/schemas/homework'
 import { CourseTag, SubmissionTag } from './HomeworkBadges'
 import {
@@ -44,15 +53,22 @@ export function HomeworkRow({
   const activeDrag = dragging && pageFileDragging
   const title = homeworkTitle(h)
   const busy = Boolean(pending?.uploading)
-  const batch = Boolean(h.requiredQuestions?.length)
+  const questions = h.requiredQuestions ?? []
+  const batch = questions.length > 0
   const check = pending?.files ? validateHomeworkBatch(pending.files, h) : null
-  const example = `${h.batchPrefixes?.[0] ?? ''}${h.requiredQuestions?.[0] ?? ''}.zip`
+  const example = `${h.batchPrefixes?.[0] ?? ''}${questions[0] ?? ''}.zip`
+  const questionHint =
+    questions.length === 1 && h.title === questions[0]
+      ? '提交 1 个 ZIP'
+      : `每题一个 ZIP · ${questions.join('、')}`
+  const hasCacheWarning = h.submission?.files?.some((file) => file.warnings.length > 0)
+  const AssignmentIcon = batch ? FileArchive : FileText
   const choose = () => {
     if (!busy) input.current?.click()
   }
   return (
     <article
-      className={`hw-item${activeDrag ? ' hw-dragover' : ''}`}
+      className={`class-item hw-item${activeDrag ? ' hw-dragover' : ''}`}
       aria-label={`${h.course} ${title}`}
       aria-busy={busy}
       onClick={(e) => {
@@ -87,14 +103,29 @@ export function HomeworkRow({
       }}
     >
       <div className="hw-line">
-        <div className="hw-course-cell">
-          <CourseTag course={h.course} />
+        <div className="hw-assignment">
+          <span className="hw-assignment-icon">
+            <AssignmentIcon size={17} strokeWidth={1.65} aria-hidden />
+          </span>
+          <div className="hw-assignment-info">
+            <h3 className="hw-name">{title}</h3>
+            <div className="hw-assignment-meta">
+              <CourseTag course={h.course} />
+              {batch && (
+                <span className="hw-assignment-rule" title={example}>
+                  {!pending && h.submission?.files
+                    ? `已交 ${h.submission.files.length} 个 ZIP`
+                    : questionHint}
+                </span>
+              )}
+            </div>
+          </div>
         </div>
-        <h3 className="hw-name">{title}</h3>
-        <time className="hw-time" dateTime={h.dueAt} title="北京时间">
-          {formatHomeworkTime(h.dueAt)}
-        </time>
-        <div className="hw-state">
+        <div className="hw-assignment-status">
+          <time className="hw-time" dateTime={h.dueAt} title="北京时间">
+            <Clock3 size={13} aria-hidden />
+            {formatHomeworkTime(h.dueAt)} 截止
+          </time>
           <SubmissionTag submitted={Boolean(h.submission)} />
         </div>
         <button
@@ -118,7 +149,7 @@ export function HomeworkRow({
               : h.submission
                 ? '重新上传'
                 : batch
-                  ? '批量上传'
+                  ? '上传 ZIP'
                   : '上传'}
         </button>
       </div>
@@ -127,7 +158,7 @@ export function HomeworkRow({
         type="file"
         className="hidden"
         accept={batch ? '.zip' : HOMEWORK_EXTENSIONS}
-        multiple={batch}
+        multiple={questions.length > 1}
         aria-label={`${h.course} ${title}文件`}
         onChange={(e) => {
           if (e.target.files?.length) onFiles(h.id, e.target.files)
@@ -136,29 +167,15 @@ export function HomeworkRow({
       />
       <span className="sr-only" id={`hw-rule-${h.id}`}>
         {batch
-          ? `每题一个 ZIP：${h.requiredQuestions?.join('、')}。示例：${example}`
+          ? `每题一个 ZIP：${questions.join('、')}。示例：${example}`
           : `可点击上传按钮或拖入此行。文件名：${h.expectedFilename}，保留扩展名，最大 20 MB。`}
       </span>
-      {batch && !pending && (
-        <div className="hw-batch-summary">
-          {h.submission?.files ? (
-            <>
-              <span>已交 {h.submission.files.length} 个压缩包</span>
-              {h.submission.files.some((file) => file.warnings.length > 0) && (
-                <span>含 .gradle 缓存，建议下次打包前删除</span>
-              )}
-            </>
-          ) : (
-            <span title={example}>每题一个 ZIP · {h.requiredQuestions?.join('、')}</span>
-          )}
-        </div>
+      {!pending && hasCacheWarning && (
+        <p className="hw-cache-note">含 .gradle 缓存，建议下次打包前删除</p>
       )}
       {pending && check ? (
         <div className="hw-file-feedback hw-batch" aria-live="polite">
-          <div className="hw-batch-summary">
-            <span>每题一个 ZIP · {h.requiredQuestions?.join('、')}</span>
-            <span className="hw-batch-example">示例：{example}</span>
-          </div>
+          <p className="hw-batch-example">文件名示例：{example}</p>
           <ul className="hw-batch-parts">
             {check.parts.map(({ file, question, error }, i) => (
               <li key={i}>
