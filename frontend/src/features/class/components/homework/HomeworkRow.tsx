@@ -110,10 +110,10 @@ export function HomeworkRow({
             <AssignmentIcon size={17} strokeWidth={1.65} aria-hidden />
           </span>
           <div className="hw-assignment-info">
+            <CourseTag course={h.course} />
             <h3 className="hw-name" title={title}>
               {title}
             </h3>
-            <CourseTag course={h.course} />
             {batch && (
               <span className="hw-assignment-rule" title={`${submissionHint} · ${example}`}>
                 {submissionHint}

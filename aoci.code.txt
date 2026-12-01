@@ -912,7 +912,7 @@ w9 图6-6　导师融合匹配活动图.drawio[SB3T]: F:以活动图展示输入
 ===/Users/winbeau/Developer/orgs/xju-feiyue/frontend/src/features/class/components/homework/===
 HomeworkBadges.tsx[CU4T]: F:以课程稳定配色和小圆角标签呈现课程及提交状态 | R:- | A:CourseTag,SubmissionTag | S:-
 HomeworkRecords.tsx[AU6S]: F:展示收件抽屉、命名规则和单人或全班下载入口 | R:code:frontend/src/features/class/hooks/useHomeworks.ts,code:frontend/src/api/endpoints/homeworks.ts | A:HomeworkRecords | S:批次用包数占据同一记录行；姓名不重复学号，窄屏表格独立横滚
-HomeworkRow.tsx[AU6M]: F:同排展示实验标题、课程标签与ZIP提示，并处理作业文件选择、拖拽和提交反馈 | R:code:frontend/src/features/class/components/homework/helpers.ts,code:frontend/src/features/class/components/homework/HomeworkTab.tsx | A:HomeworkRow,PendingHomework | S:单题Android仍按题验证并提交ZIP；仅多题开启选择器多选；上传中锁定编辑，取消只清待提交项
+HomeworkRow.tsx[AU6M]: F:依次同排展示课程标签、实验标题与ZIP提示，并处理文件选择、拖拽和提交反馈 | R:code:frontend/src/features/class/components/homework/helpers.ts,code:frontend/src/features/class/components/homework/HomeworkTab.tsx | A:HomeworkRow,PendingHomework | S:单题Android仍按题验证并提交ZIP；仅多题开启选择器多选；上传中锁定编辑，取消只清待提交项
 HomeworkTab.tsx[AB7M]: F:编排收发台与学生作业卡片的筛选、文件选择和上传状态 | R:code:frontend/src/features/class/hooks/useHomeworks.ts,code:frontend/src/features/class/components/homework/HomeworkRow.tsx,code:frontend/src/api/endpoints/homeworks.ts | A:HomeworkTab | S:同题后选文件替换待传项；每项作业独立持有待传状态；卸载取消请求，背景拖放阻止导航
 NewHomeworkDialog.tsx[AU6S]: F:收集课程、实验号、截止时间和提交规则并发布班级作业 | R:code:frontend/src/api/endpoints/homeworks.ts,code:frontend/src/features/class/hooks/useHomeworks.ts | A:NewHomeworkDialog | S:日期按北京时区录入；Android按题模式允许1至12个唯一题号，ZIP命名中姓名后紧跟题号
 helpers.ts[CU5T]: F:格式化作业时间大小并预查单文件或分题批次名称和缺题 | R:code:frontend/src/api/schemas/homework.ts | A:validateHomeworkFile,validateHomeworkBatch,matchQuestion,formatHomeworkTime,isFileDrag | S:按服务端下发的完整前缀比对NFC文件名，不拆班级连字符；内容校验由后端进行
