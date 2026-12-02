@@ -61,6 +61,23 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('homework submissions', () => {
+  it.each(['doc', 'DOCX'])(
+    'accepts original Word report names for OS assignments (%s)',
+    async (ext) => {
+      items[0]!.allowOriginalWordFilename = true
+      mount()
+      await screen.findByRole('article', { name: '操作系统 实验 1 · 报告' })
+      const report = new File(['report'], `原始实验报告.${ext}`)
+      choose('数据库原理', report)
+      expect(within(row('数据库原理')).getByText('文件名不符合要求')).toBeInTheDocument()
+      choose('操作系统', report)
+      expect(within(row('操作系统')).getByText('文件可提交')).toBeInTheDocument()
+      fireEvent.click(within(row('操作系统')).getByRole('button', { name: '确认上传' }))
+      await waitFor(() => expect(within(row('操作系统')).getByText('已提交')).toBeInTheDocument())
+      expect(api.upload.mock.calls[0]?.slice(0, 2)).toEqual(['1', report])
+    },
+  )
+
   it('keeps pending files scoped to a homework across filters and submission', async () => {
     mount()
     await screen.findByRole('article', { name: '操作系统 实验 1 · 报告' })

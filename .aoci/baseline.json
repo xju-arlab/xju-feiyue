@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-09T04:33:37Z",
-  "updated_at": "2026-12-01T10:29:33Z",
+  "updated_at": "2026-12-02T11:39:29Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -65,9 +65,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "041ccf10b38f39c9de9489979a2cf2e07ef77cd7e162597e3aacbef3c85deb1e",
-      "size": 170832,
-      "normalized_sha256": "041ccf10b38f39c9de9489979a2cf2e07ef77cd7e162597e3aacbef3c85deb1e"
+      "sha256": "cd9c347861ecb7b08fb39dec8e9ad8f65b2cfe9cf4a249da4d1c0b4e554c7875",
+      "size": 170921,
+      "normalized_sha256": "cd9c347861ecb7b08fb39dec8e9ad8f65b2cfe9cf4a249da4d1c0b4e554c7875"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -535,9 +535,9 @@
     },
     "backend/app/schemas/homeworks.py": {
       "role": "index",
-      "sha256": "3d4e74e0176b90cb4ac85c9ac94fbd84b94ac85b901865568b5479564cea92c3",
-      "size": 2739,
-      "normalized_sha256": "3d4e74e0176b90cb4ac85c9ac94fbd84b94ac85b901865568b5479564cea92c3"
+      "sha256": "a0ee234a33133898ca4ad021f0bc97d69cfb69dfd2bf0d937d8ae076e2cc4620",
+      "size": 2786,
+      "normalized_sha256": "a0ee234a33133898ca4ad021f0bc97d69cfb69dfd2bf0d937d8ae076e2cc4620"
     },
     "backend/app/schemas/interaction.py": {
       "role": "index",
@@ -666,9 +666,9 @@
     },
     "backend/app/services/homeworks.py": {
       "role": "index",
-      "sha256": "df25289c6ae35b817aba0ad0ca17a6a42dcd9d9489cb2dad7cc557280285b262",
-      "size": 18103,
-      "normalized_sha256": "df25289c6ae35b817aba0ad0ca17a6a42dcd9d9489cb2dad7cc557280285b262"
+      "sha256": "774543eadfb85c74719716d409f322392bd4435f7e1fdfe40258f2a7838975aa",
+      "size": 18759,
+      "normalized_sha256": "774543eadfb85c74719716d409f322392bd4435f7e1fdfe40258f2a7838975aa"
     },
     "backend/app/services/materials.py": {
       "role": "index",
@@ -833,9 +833,9 @@
     },
     "backend/app/tests/test_homeworks.py": {
       "role": "observe",
-      "sha256": "9a606c47237b4d6c2151455deb9451e5f2f0bd41a3ead3392ab6ef88f46e9b0d",
-      "size": 17893,
-      "normalized_sha256": "9a606c47237b4d6c2151455deb9451e5f2f0bd41a3ead3392ab6ef88f46e9b0d"
+      "sha256": "f4cafbb3c565302e91e54a0f1a7556fb5e98eb208a319ded1d796b8549506655",
+      "size": 19765,
+      "normalized_sha256": "f4cafbb3c565302e91e54a0f1a7556fb5e98eb208a319ded1d796b8549506655"
     },
     "backend/app/tests/test_image_upload.py": {
       "role": "observe",
@@ -2436,9 +2436,9 @@
     },
     "frontend/src/api/schemas/homework.ts": {
       "role": "index",
-      "sha256": "050ccbf37d9e7d58f97313abe17c327e3bb4c1a63e2d968e7b352597432ba124",
-      "size": 1891,
-      "normalized_sha256": "050ccbf37d9e7d58f97313abe17c327e3bb4c1a63e2d968e7b352597432ba124"
+      "sha256": "2782c0ed10542ed94bce006b6112cc387e7b9139202d80b0a72e02da4ca7ddca",
+      "size": 1944,
+      "normalized_sha256": "2782c0ed10542ed94bce006b6112cc387e7b9139202d80b0a72e02da4ca7ddca"
     },
     "frontend/src/api/schemas/interaction.ts": {
       "role": "index",
@@ -3072,27 +3072,27 @@
     },
     "frontend/src/features/class/components/homework/HomeworkRecords.tsx": {
       "role": "index",
-      "sha256": "0a5655d4c850adad6697be27740983024073e0623d5318fbc47ec3552a16ae9a",
-      "size": 5194,
-      "normalized_sha256": "0a5655d4c850adad6697be27740983024073e0623d5318fbc47ec3552a16ae9a"
+      "sha256": "54c505a20ee84cc28af9af8f86ed089620b408bccdb8f5f86b31921587dac71a",
+      "size": 5257,
+      "normalized_sha256": "54c505a20ee84cc28af9af8f86ed089620b408bccdb8f5f86b31921587dac71a"
     },
     "frontend/src/features/class/components/homework/HomeworkRow.tsx": {
       "role": "index",
-      "sha256": "eb7f3a8da71085f34830ffce77e0cf6bb9f82644e211a8ae04ce8adf3d2f3784",
-      "size": 9755,
-      "normalized_sha256": "eb7f3a8da71085f34830ffce77e0cf6bb9f82644e211a8ae04ce8adf3d2f3784"
+      "sha256": "3e93b058a63976a56fcb81d67aa52be91453a9015ba1cd1ede502c86ff130b7c",
+      "size": 9918,
+      "normalized_sha256": "3e93b058a63976a56fcb81d67aa52be91453a9015ba1cd1ede502c86ff130b7c"
     },
     "frontend/src/features/class/components/homework/HomeworkTab.test.tsx": {
       "role": "observe",
-      "sha256": "c50bb2699a96ca43a919d76010b57f3da19da0c32f71c58a32101466770b055d",
-      "size": 6910,
-      "normalized_sha256": "c50bb2699a96ca43a919d76010b57f3da19da0c32f71c58a32101466770b055d"
+      "sha256": "8843d8d0730fd915bcc449cc5cd3d6d21db368dcf33a35f95dded9bd676086c0",
+      "size": 7806,
+      "normalized_sha256": "8843d8d0730fd915bcc449cc5cd3d6d21db368dcf33a35f95dded9bd676086c0"
     },
     "frontend/src/features/class/components/homework/HomeworkTab.tsx": {
       "role": "index",
-      "sha256": "fc25c339e598afb413e0c436b5442277cfc6c6905f14bec89cc5f005c29d4690",
-      "size": 13325,
-      "normalized_sha256": "fc25c339e598afb413e0c436b5442277cfc6c6905f14bec89cc5f005c29d4690"
+      "sha256": "a8b31da20ae9001ab4abf3af3d40ff741e3afa4915cc348d91a9d90ec91a197c",
+      "size": 13357,
+      "normalized_sha256": "a8b31da20ae9001ab4abf3af3d40ff741e3afa4915cc348d91a9d90ec91a197c"
     },
     "frontend/src/features/class/components/homework/NewHomeworkDialog.tsx": {
       "role": "index",
@@ -3102,9 +3102,9 @@
     },
     "frontend/src/features/class/components/homework/helpers.ts": {
       "role": "index",
-      "sha256": "362928ca648d1be2dd3c9a6122e3566d5bc127555ebf5bf1660b57f144dbed47",
-      "size": 2834,
-      "normalized_sha256": "362928ca648d1be2dd3c9a6122e3566d5bc127555ebf5bf1660b57f144dbed47"
+      "sha256": "dab8a5b189fa836589b9963d1de4dbdf9793dfe82099cad7fc28d08c0d1d75a4",
+      "size": 2980,
+      "normalized_sha256": "dab8a5b189fa836589b9963d1de4dbdf9793dfe82099cad7fc28d08c0d1d75a4"
     },
     "frontend/src/features/class/components/homework/homework.css": {
       "role": "index",

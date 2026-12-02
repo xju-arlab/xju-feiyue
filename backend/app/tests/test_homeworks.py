@@ -178,6 +178,46 @@ async def put(client, hid, name=FILENAME, data=b"report", sid="20240001002"):
     )
 
 
+@pytest.mark.parametrize("extension", [".doc", ".docx"])
+async def test_os_accepts_original_word_report_names(client, class_setup, extension):
+    if extension == ".doc":
+        report = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1Word report"
+    else:
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("[Content_Types].xml", "<Types/>")
+            archive.writestr("word/document.xml", "<document/>")
+        report = buffer.getvalue()
+
+    task = await publish(client, course="操作系统原理", experimentNo=2)
+    assert task["allowOriginalWordFilename"] is True
+    original_name = f"成员乙-20240001002-计算机 24-3-实验二报告{extension.upper()}"
+    rejected = await put(client, task["id"], original_name, b"not a Word document")
+    assert rejected.status_code == 400 and rejected.json()["detail"] == "文件内容与类型不符"
+
+    submitted = await put(client, task["id"], original_name, report)
+    expected = f"计算机24-3-20240001002-成员乙{extension}"
+    assert submitted.status_code == 200, submitted.text
+    assert submitted.json()["filename"] == expected
+    exported = await client.get(f"{ROOT}/{task['id']}/export", headers=auth())
+    with zipfile.ZipFile(io.BytesIO(exported.content)) as archive:
+        assert archive.namelist() == [expected]
+        assert archive.read(expected) == report
+
+    other = await publish(client, course="数据库原理")
+    assert other["allowOriginalWordFilename"] is False
+    assert (await put(client, other["id"], original_name, report)).status_code == 400
+
+
+def test_word_report_archive_name_falls_back_to_student_id_when_roster_name_is_unsafe():
+    assert svc.validate_filename(
+        "实验报告.docx", "计算机24-3-学生/姓名", word_report_sid="20240001002"
+    ) == (
+        "20240001002.docx",
+        ".docx",
+    )
+
+
 async def test_publish_permissions_and_shape(client, class_setup):
     assert (await client.get(ROOT)).status_code == 401
     for sid in ("20240001002", "20240003001", "20240009001"):

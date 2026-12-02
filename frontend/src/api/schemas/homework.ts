@@ -22,6 +22,7 @@ export const HomeworkSchema = z.object({
   namingClass: z.string(),
   namingOrder: NamingOrderSchema,
   expectedFilename: z.string(),
+  allowOriginalWordFilename: z.boolean().optional(),
   requiredQuestions: z.array(z.string()).nullish(),
   batchPrefixes: z.array(z.string()).nullish(),
   submission: HomeworkSubmissionSchema.nullable(),

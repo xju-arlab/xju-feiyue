@@ -63,6 +63,9 @@ export function HomeworkRow({
       : `每题一个 ZIP · ${questions.join('、')}`
   const submissionHint =
     !pending && h.submission?.files ? `已交 ${h.submission.files.length} 个 ZIP` : questionHint
+  const filenameHint = h.allowOriginalWordFilename
+    ? 'Word（.doc、.docx）可使用原文件名，其他格式文件名应为'
+    : '文件名应为'
   const hasCacheWarning = h.submission?.files?.some((file) => file.warnings.length > 0)
   const AssignmentIcon = batch ? FileArchive : FileText
   const choose = () => {
@@ -168,7 +171,7 @@ export function HomeworkRow({
       <span className="sr-only" id={`hw-rule-${h.id}`}>
         {batch
           ? `每题一个 ZIP：${questions.join('、')}。示例：${example}`
-          : `可点击上传按钮或拖入此行。文件名：${h.expectedFilename}，保留扩展名，最大 20 MB。`}
+          : `可点击上传按钮或拖入此行。${filenameHint} ${h.expectedFilename}，保留扩展名，最大 20 MB。`}
       </span>
       {!pending && hasCacheWarning && (
         <p className="hw-cache-note">含 .gradle 缓存，建议下次打包前删除</p>
@@ -249,11 +252,11 @@ export function HomeworkRow({
                   </div>
                 )}
                 <div className="hw-file-validation">
-                  {busy ? pending.progress : (pending.error ?? '命名正确')}
+                  {busy ? pending.progress : (pending.error ?? '文件可提交')}
                 </div>
                 {!pending.valid && (
                   <div className="hw-rule-hint">
-                    文件名应为 <span>{h.expectedFilename}</span>，保留扩展名
+                    {filenameHint} <span>{h.expectedFilename}</span>，保留扩展名
                   </div>
                 )}
               </div>

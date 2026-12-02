@@ -121,7 +121,7 @@ export function HomeworkTab({ className }: { className: string }) {
     }
     const file = files.length === 1 ? files[0]! : null
     const error = file
-      ? validateHomeworkFile(file, task.expectedFilename)
+      ? validateHomeworkFile(file, task.expectedFilename, task.allowOriginalWordFilename)
       : '每项作业只提交一个文件，多份内容请先打包'
     setPending((prev) => ({
       ...prev,

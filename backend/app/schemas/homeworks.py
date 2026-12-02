@@ -67,6 +67,7 @@ class HomeworkOut(CamelModel):
     naming_class: str
     naming_order: NamingOrder
     expected_filename: str
+    allow_original_word_filename: bool = False
     required_questions: list[str] | None = None
     batch_prefixes: list[str] | None = None
     submission: SubmissionOut | None

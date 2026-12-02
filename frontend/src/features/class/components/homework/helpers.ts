@@ -22,12 +22,18 @@ export function formatFileSize(bytes: number) {
     ? `${(bytes / 1024).toFixed(1)} KB`
     : `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
-export function validateHomeworkFile(file: File, expected: string): string | null {
+export function validateHomeworkFile(
+  file: File,
+  expected: string,
+  allowOriginalWordFilename = false,
+): string | null {
   if (file.size > MAX_HOMEWORK_BYTES) return '文件超过 20 MB，请压缩后重试'
   const dot = file.name.lastIndexOf('.')
   if (dot <= 0 || dot === file.name.length - 1) return '请保留文件扩展名'
-  if (!HOMEWORK_EXTENSIONS.split(',').includes(file.name.slice(dot).toLowerCase()))
+  const ext = file.name.slice(dot).toLowerCase()
+  if (!HOMEWORK_EXTENSIONS.split(',').includes(ext))
     return '暂不支持此文件格式，请转为文档或 ZIP 压缩包'
+  if (allowOriginalWordFilename && (ext === '.doc' || ext === '.docx')) return null
   if (file.name.slice(0, dot).normalize('NFC') !== expected.normalize('NFC'))
     return '文件名不符合要求'
   return null

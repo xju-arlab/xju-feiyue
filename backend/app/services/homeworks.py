@@ -37,6 +37,8 @@ from app.settings import settings
 MAX_FILE_BYTES = 20 * 1024 * 1024
 MAX_BATCH_BYTES = 45 * 1024 * 1024
 ALLOWED_EXTS = ALLOWED_DOC_EXTS | ALLOWED_IMAGE_EXTS | {".zip", ".txt", ".csv", ".md"}
+WORD_REPORT_EXTS = {".doc", ".docx"}
+OS_COURSES = {"操作系统", "操作系统原理"}
 _log = logging.getLogger(__name__)
 
 
@@ -68,6 +70,10 @@ def expected_filename(homework: Homework, user: User) -> str:
     if homework.naming_order == "class-name-id":
         parts = [homework.naming_class, name, user.sid]
     return unicodedata.normalize("NFC", "-".join(parts))
+
+
+def allows_original_word_filename(homework: Homework) -> bool:
+    return not homework.required_questions and homework.course in OS_COURSES
 
 
 def batch_prefixes(homework: Homework, user: User) -> list[str]:
@@ -132,6 +138,7 @@ def homework_out(
         naming_class=h.naming_class,
         naming_order=h.naming_order,
         expected_filename=expected_filename(h, user),
+        allow_original_word_filename=allows_original_word_filename(h),
         required_questions=h.required_questions,
         batch_prefixes=batch_prefixes(h, user) if h.required_questions else None,
         submission=SubmissionOut.model_validate(submission) if submission else None,
@@ -201,13 +208,18 @@ def valid_display_name(name: str) -> bool:
     )
 
 
-def validate_filename(raw: str | None, expected: str) -> tuple[str, str]:
+def validate_filename(
+    raw: str | None, expected: str, *, word_report_sid: str | None = None
+) -> tuple[str, str]:
     name = unicodedata.normalize("NFC", raw or "")
     if not valid_display_name(name):
         raise HTTPException(400, "文件名包含无效字符")
     ext = Path(name).suffix.lower()
     if not ext or ext not in ALLOWED_EXTS:
         raise HTTPException(400, "支持 PDF、Office 文档、图片、ZIP、TXT、CSV、Markdown 文件")
+    if word_report_sid is not None and ext in WORD_REPORT_EXTS:
+        canonical = f"{expected}{ext}"
+        return (canonical if valid_display_name(canonical) else f"{word_report_sid}{ext}"), ext
     if name[: -len(Path(name).suffix)] != expected:
         raise HTTPException(400, f"文件名应为 {expected}{ext}")
     return name, ext
@@ -258,7 +270,11 @@ async def save_submission(
 ) -> SubmissionOut:
     if homework.required_questions:
         raise HTTPException(400, "这项作业需要按题批量上传")
-    name, ext = validate_filename(file.filename, expected_filename(homework, user))
+    name, ext = validate_filename(
+        file.filename,
+        expected_filename(homework, user),
+        word_report_sid=user.sid if allows_original_word_filename(homework) else None,
+    )
     previous = await db.get(HomeworkSubmission, (homework.id, user.sid))
     previous_path = previous.storage_path if previous else None
     relative, size = await write_file(file, homework, ext)

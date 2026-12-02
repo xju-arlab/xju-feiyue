@@ -53,7 +53,7 @@ export function HomeworkRecords({ id, onClose }: Props) {
               </time>
             </div>
             <div className="hw-collection-rule">
-              <span>文件命名规则</span>
+              <span>{data.homework.allowOriginalWordFilename ? '归档命名' : '文件命名规则'}</span>
               <span>
                 {data.homework.requiredQuestions?.length
                   ? '班级_学号_姓名XitiM_N.zip'
