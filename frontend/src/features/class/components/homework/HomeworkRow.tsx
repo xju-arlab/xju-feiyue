@@ -178,15 +178,22 @@ export function HomeworkRow({
       )}
       {pending && check ? (
         <div className="hw-file-feedback hw-batch" aria-live="polite">
-          <p className="hw-batch-example">文件名示例：{example}</p>
+          {!check.parts.some((part) => part.example) && (
+            <p className="hw-batch-example">文件名示例：{example}</p>
+          )}
           <ul className="hw-batch-parts">
-            {check.parts.map(({ file, question, error }, i) => (
+            {check.parts.map(({ file, question, error, example: suggestion, exampleOnly }, i) => (
               <li key={i}>
                 <span>
                   <strong>{file.name}</strong>
                   <small className={error ? 'hw-error' : 'hw-muted'}>
                     {error ?? `${question} · ${formatFileSize(file.size)}`}
                   </small>
+                  {suggestion && (
+                    <small className="hw-muted">
+                      {exampleOnly ? '命名示例（请核对实际题号）' : '建议文件名'} {suggestion}
+                    </small>
+                  )}
                 </span>
                 <button
                   type="button"

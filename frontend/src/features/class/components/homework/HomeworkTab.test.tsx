@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Homework } from '@/api/schemas/homework'
 import { HomeworkTab } from './HomeworkTab'
-import { validateHomeworkFile } from './helpers'
+import { validateHomeworkBatch, validateHomeworkFile } from './helpers'
 
 const api = vi.hoisted(() => ({ list: vi.fn(), upload: vi.fn(), records: vi.fn() }))
 vi.mock('@/api/endpoints/homeworks', () => ({
@@ -18,6 +18,17 @@ vi.mock('@/stores/authStore', () => ({
     select({ user: { sid: '20241401231', name: '赵文彪' } }),
 }))
 const expected = '计算机24-3-20241401231-赵文彪'
+const prefix = '计算机24-3_20241401231_赵文彪'
+function androidHomework(): Homework {
+  return {
+    ...items[0]!,
+    course: '安卓作业',
+    experimentNo: 3,
+    title: 'Xiti3_1',
+    requiredQuestions: ['Xiti3_1'],
+    batchPrefixes: [prefix, `${expected}-`, prefix.replace('24-3', '24-3班')],
+  }
+}
 let items: Homework[]
 function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
@@ -69,7 +80,9 @@ describe('homework submissions', () => {
       await screen.findByRole('article', { name: '操作系统 实验 1 · 报告' })
       const report = new File(['report'], `原始实验报告.${ext}`)
       choose('数据库原理', report)
-      expect(within(row('数据库原理')).getByText('文件名不符合要求')).toBeInTheDocument()
+      expect(
+        within(row('数据库原理')).getByText('请核对文件名中的班级、学号和姓名'),
+      ).toBeInTheDocument()
       choose('操作系统', report)
       expect(within(row('操作系统')).getByText('文件可提交')).toBeInTheDocument()
       fireEvent.click(within(row('操作系统')).getByRole('button', { name: '确认上传' }))
@@ -84,13 +97,17 @@ describe('homework submissions', () => {
     choose('操作系统', new File(['wrong'], '报告.txt'))
     choose('数据库原理', new File(['valid'], `${expected}.txt`))
     fireEvent.change(screen.getByLabelText('筛选课程'), { target: { value: '操作系统' } })
-    expect(within(row('操作系统')).getByText('文件名不符合要求')).toBeInTheDocument()
+    expect(
+      within(row('操作系统')).getByText('请核对文件名中的班级、学号和姓名'),
+    ).toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('筛选课程'), { target: { value: 'all' } })
     fireEvent.click(within(row('数据库原理')).getByRole('button', { name: '确认上传' }))
     await waitFor(() => expect(within(row('数据库原理')).getByText('已提交')).toBeInTheDocument())
     expect(api.upload).toHaveBeenCalledTimes(1)
     expect(api.upload.mock.calls[0]?.[0]).toBe('2')
-    expect(within(row('操作系统')).getByText('文件名不符合要求')).toBeInTheDocument()
+    expect(
+      within(row('操作系统')).getByText('请核对文件名中的班级、学号和姓名'),
+    ).toBeInTheDocument()
     expect(within(row('操作系统')).getByText('未提交')).toBeInTheDocument()
   })
   it('routes a file dropped on the row itself and ignores non-file dragging', async () => {
@@ -145,16 +162,56 @@ describe('homework submissions', () => {
     expect(items[0]!.submission?.filename).toBe(`${expected}.txt`)
   })
   it('validates the entire filename stem, limits and supported formats', () => {
-    expect(validateHomeworkFile(new File(['x'], `${expected}.PDF`), expected)).toBeNull()
+    const homework = items[0]!
+    expect(validateHomeworkFile(new File(['x'], `${expected}.PDF`), homework)).toBeNull()
     expect(
-      validateHomeworkFile(new File(['x'], '计算机24-3-赵文彪-20241401231.pdf'), expected),
-    ).toBe('文件名不符合要求')
-    expect(validateHomeworkFile(new File(['x'], `${expected}.html`), expected)).toContain(
+      validateHomeworkFile(new File(['x'], '计算机24-3-赵文彪-20241401231.pdf'), homework),
+    ).toBe('学号应写在姓名前面')
+    expect(
+      validateHomeworkFile(new File(['x'], '计算机24-320241401231-赵文彪.pdf'), homework),
+    ).toBe('班级和学号之间缺少连字符 -')
+    expect(validateHomeworkFile(new File(['x'], `${expected}.html`), homework)).toContain(
       '暂不支持',
     )
-    expect(validateHomeworkFile(new File(['x'], expected), expected)).toBe('请保留文件扩展名')
+    expect(validateHomeworkFile(new File(['x'], expected), homework)).toBe('请保留文件扩展名')
     const oversized = new File(['x'], `${expected}.zip`)
     Object.defineProperty(oversized, 'size', { value: 20 * 1024 * 1024 + 1 })
-    expect(validateHomeworkFile(oversized, expected)).toContain('超过 20 MB')
+    expect(validateHomeworkFile(oversized, homework)).toContain('超过 20 MB')
+  })
+
+  it('shows each naming problem and the corrected name before sending a ZIP', async () => {
+    items = [androidHomework()]
+    mount()
+    const assignment = await screen.findByRole('article', { name: '安卓作业 实验 3 · Xiti3_1' })
+    const input = within(assignment).getByLabelText('安卓作业 实验 3 · Xiti3_1文件')
+    const invalid = new File(['zip'], '计算机24-3_20241401231赵文彪xiti31.zip')
+    fireEvent.change(input, { target: { files: [invalid] } })
+    expect(within(assignment).getByText(/学号和姓名之间缺少下划线 _/)).toHaveTextContent(
+      '题号开头的大小写应为 Xiti；章号和题号之间缺少下划线 _',
+    )
+    expect(within(assignment).getByText(`建议文件名 ${prefix}Xiti3_1.zip`)).toBeInTheDocument()
+    expect(within(assignment).getByRole('button', { name: '提交 1 个压缩包' })).toBeDisabled()
+    expect(api.upload).not.toHaveBeenCalled()
+
+    const corrected = new File(['zip'], `${expected}-Xiti3_1.ZIP`)
+    fireEvent.change(input, { target: { files: [corrected] } })
+    expect(within(assignment).getByRole('button', { name: '提交 1 个压缩包' })).toBeEnabled()
+  })
+
+  it.each([
+    ['计算机24-320241401231_赵文彪Xiti3_1.zip', '班级和学号之间缺少下划线 _'],
+    ['计算机24-3＿20241401231__赵文彪Xiti3-1.zip', '章号和题号之间请使用一个英文下划线 _'],
+    ['计算机24-2_20241401231_赵文彪Xiti3_1.zip', '班级应为「计算机24-3」'],
+    ['计算机24-3-20241401232-赵文彪-Xiti3_1.zip', '学号应为「20241401231」'],
+    ['计算机24-3_赵文彪_20241401231Xiti3_1.zip', '学号应写在姓名前面'],
+    ['计算机24-3_20241401231_赵同学Xiti3_1.zip', '姓名应为「赵文彪」'],
+    ['计算机24-3_赵文彪Xiti3_1.zip', '缺少学号'],
+    [`${prefix}Xiti3_2.zip`, '题号 Xiti3_2 不在本次作业范围内'],
+    [`${prefix}Xiti3_1 (1).zip`, '副本编号'],
+    [`${prefix}Xiti3_1.zip.zip`, '重复写了 .zip'],
+    [`${prefix}Xiti3_1.rar`, '文件应以 .zip 结尾'],
+  ])('explains %s', (filename, reason) => {
+    const result = validateHomeworkBatch([new File(['zip'], filename)], androidHomework())
+    expect(result.parts[0]?.error).toContain(reason)
   })
 })
