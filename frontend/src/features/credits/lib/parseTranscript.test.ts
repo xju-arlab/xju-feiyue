@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { cleanCourseName, MODULE_RE, parseTranscript } from './parseTranscript'
+import {
+  cleanCourseName,
+  extractTranscriptMeta,
+  MODULE_RE,
+  parseAllCourses,
+  parseTranscript,
+} from './parseTranscript'
 import type { RawTextItem } from '../types'
 
 /** 构造一个文本项；w 默认 10。 */
@@ -254,5 +260,71 @@ describe('parseTranscript', () => {
     expect(e?.grade).toBe('92.5')
     // 任何记录的成绩都应是单个干净值（无多行串接）。
     for (const r of records) expect(r.grade).toMatch(/^\d+(\.\d+)?$/)
+  })
+})
+
+describe('parseAllCourses & extractTranscriptMeta', () => {
+  it('提取专业选修、必修及表头专业班级元信息，并正确隔离「取得方式」列', () => {
+    const page: RawTextItem[] = [
+      t('院(系)/部：计算机科学与技术学院（网络空间安全学院）', 40, 770, 200),
+      t('专业：计算机科学与技术', 40, 755, 100),
+      t('行政班级：计算机24-3', 220, 755, 100),
+      t('学年学期：2025-2026学年第二学期', 50, 735, 120),
+      // 含新教务 PDF 的「取得方式」列
+      t('序号', 40, 715, 16),
+      t('课程/环节', 120, 715, 40),
+      t('学分', 280, 715, 16),
+      t('总学时', 320, 715, 24),
+      t('类别', 370, 715, 16),
+      t('修读性质', 435, 715, 32),
+      t('考核方式', 485, 715, 32),
+      t('取得方式', 535, 715, 32),
+      t('成绩', 585, 715, 16),
+      t('获得学分', 625, 715, 32),
+      // 行 1：专业选修（获得学分 3.0）
+      t('1', 42, 695, 8),
+      t('[122000148]面向对象程序设计', 80, 695, 80),
+      t('3.0', 280, 695, 12),
+      t('48', 325, 695, 12),
+      t('专业-24/选修课-24', 370, 695, 40),
+      t('初修', 440, 695, 16),
+      t('考试', 490, 695, 16),
+      t('初修取得', 535, 695, 30),
+      t('94.6', 585, 695, 16),
+      t('3.0', 628, 695, 16),
+      // 行 2：专业选修挂科（获得学分 0.0）
+      t('2', 42, 675, 8),
+      t('[100549]云计算技术', 80, 675, 80),
+      t('2.0', 280, 675, 12),
+      t('32', 325, 675, 12),
+      t('专业-24/选修课-24', 370, 675, 40),
+      t('初修', 440, 675, 16),
+      t('考查', 490, 675, 16),
+      t('初修取得', 535, 675, 30),
+      t('48.0', 585, 675, 16),
+      t('0.0', 628, 675, 16),
+    ]
+
+    const meta = extractTranscriptMeta([page])
+    expect(meta.major).toBe('计算机科学与技术')
+    expect(meta.className).toBe('计算机24-3')
+    expect(meta.gradeYear).toBe('2024')
+
+    const all = parseAllCourses([page])
+    expect(all).toHaveLength(2)
+    expect(all[0]).toMatchObject({
+      code: '122000148',
+      displayName: '面向对象程序设计',
+      category: '专业-24/选修课-24',
+      grade: '94.6',
+      earnedCredit: 3,
+      genEdModule: null,
+    })
+    expect(all[1]).toMatchObject({
+      code: '100549',
+      grade: '48.0',
+      credit: 2,
+      earnedCredit: 0,
+    })
   })
 })

@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
   "name": "飞跃 · 成绩单一键导入",
-  "version": "1.5.1",
-  "description": "在新疆大学教务系统成绩页注入「导入飞跃」悬浮按钮，一键导出成绩单并回传到飞跃学分统计。",
+  "version": "1.7.0",
+  "description": "在新疆大学教务系统页面注入「导入飞跃」悬浮按钮，一键导出成绩单并同步抓取选课结果回传到飞跃学分统计。",
   "content_scripts": [
     {
       "matches": [
         "https://jwxt-443.webvpn.xju.edu.cn:8040/*",
+        "https://https-jwxt-xju-edu-cn-443.webvpn1.xju.edu.cn/*",
         "https://feiyue.selab.top/*",
+        "https://feiyue.icthub.top/*",
         "https://winbeau.top/*"
       ],
       "js": ["content.js"],
