@@ -386,9 +386,12 @@ describe('buildMajorElectiveReport — 2024/2025 计科专业选修自查', () =
     expect(rep.ungradedPastCredits).toBe(0)
     expect(rep.failedCredits).toBe(0)
     expect(rep.passed).toBe(false)
-    expect(rep.projectedPassed).toBe(true)
+    // 总量 25 学分虽超过 24，但外学院学科交叉为 0 学分（需 ≥4 学分且 ≥2 门）→ 仍差 4 学分、未达标
+    expect(rep.crossProjectedCredits).toBe(0)
+    expect(rep.crossProjectedPassed).toBe(false)
+    expect(rep.projectedPassed).toBe(false)
     expect(rep.shortfallCredits).toBe(12)
-    expect(rep.projectedShortfallCredits).toBe(0)
+    expect(rep.projectedShortfallCredits).toBe(4)
     // 8 门蓝星必选课：已修 7 门 + 本学期在修 1 门（智能手机应用开发）→ 预计全部覆盖
     expect(rep.mandatoryTotalCount).toBe(8)
     expect(rep.mandatoryTotalCredits).toBe(14)

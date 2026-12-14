@@ -513,8 +513,6 @@ export function buildMajorElectiveReport(
   const failedCredits = sumItemCredits(failed, 'credit')
 
   const req = CS_2024_2025_ELECTIVE_RULE.requiredTotalCredits
-  const shortfallCredits = round2(Math.max(0, req - earnedCredits))
-  const projectedShortfallCredits = round2(Math.max(0, req - projectedCredits))
 
   const crossEarned = earned.filter((c) => c.isCrossDisciplinary)
   const crossInProgress = inProgress.filter((c) => c.isCrossDisciplinary)
@@ -532,6 +530,22 @@ export function buildMajorElectiveReport(
     crossEarnedCount + crossInProgressCount + crossUpcomingCount
   const crossMinCr = CS_2024_2025_ELECTIVE_RULE.requiredCrossMinCredits
   const crossMinCnt = CS_2024_2025_ELECTIVE_RULE.requiredCrossMinCourses
+  const crossPassed =
+    crossEarnedCredits >= crossMinCr && crossEarnedCount >= crossMinCnt
+  const crossProjectedPassed =
+    crossProjectedCredits >= crossMinCr && crossProjectedCount >= crossMinCnt
+
+  // 总学分 24 中至少 4 学分须来自外学院学科交叉课（本院选修再多也不能替代这 4 学分）。
+  const crossEarnedShortfall = round2(Math.max(0, crossMinCr - crossEarnedCredits))
+  const crossProjectedShortfall = round2(
+    Math.max(0, crossMinCr - crossProjectedCredits),
+  )
+  const shortfallCredits = round2(
+    Math.max(Math.max(0, req - earnedCredits), crossEarnedShortfall),
+  )
+  const projectedShortfallCredits = round2(
+    Math.max(Math.max(0, req - projectedCredits), crossProjectedShortfall),
+  )
 
   const byCode = new Map(courses.filter((c) => c.code).map((c) => [c.code, c]))
   const planCourses = CS_2024_2025_PLAN_ELECTIVES.map((p) => {
@@ -588,8 +602,9 @@ export function buildMajorElectiveReport(
     upcomingCount: upcoming.length,
     ungradedPastCount: ungradedPast.length,
     failedCount: failed.length,
-    passed: earnedCredits >= req && mandatoryPassed,
-    projectedPassed: projectedCredits >= req && mandatoryProjectedPassed,
+    passed: earnedCredits >= req && mandatoryPassed && crossPassed,
+    projectedPassed:
+      projectedCredits >= req && mandatoryProjectedPassed && crossProjectedPassed,
     shortfallCredits,
     projectedShortfallCredits,
     mandatoryTotalCount,
@@ -608,10 +623,8 @@ export function buildMajorElectiveReport(
     crossUpcomingCount,
     crossProjectedCredits,
     crossProjectedCount,
-    crossPassed:
-      crossEarnedCredits >= crossMinCr && crossEarnedCount >= crossMinCnt,
-    crossProjectedPassed:
-      crossProjectedCredits >= crossMinCr && crossProjectedCount >= crossMinCnt,
+    crossPassed,
+    crossProjectedPassed,
     hasSelectionData: Boolean(selection && selection.courses.length > 0),
     currentAcademicSemester,
     currentSemester: selection?.currentSemester ?? '',

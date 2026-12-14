@@ -205,9 +205,20 @@ export function MajorElectiveSection({
   )
 
   const req = report.requiredTotalCredits
+  const crossShortfallCr = Math.max(
+    0,
+    Math.round((report.requiredCrossMinCredits - report.crossProjectedCredits) * 100) / 100,
+  )
+  const crossShortfallCnt = Math.max(
+    0,
+    report.requiredCrossMinCourses - report.crossProjectedCount,
+  )
   const totalSpan = Math.max(
     req,
-    report.earnedCredits + report.inProgressCredits + report.upcomingCredits,
+    report.earnedCredits +
+      report.inProgressCredits +
+      report.upcomingCredits +
+      report.projectedShortfallCredits,
   )
   const earnedPct = (report.earnedCredits / totalSpan) * 100
   const inProgressPct = (report.inProgressCredits / totalSpan) * 100
@@ -243,16 +254,17 @@ export function MajorElectiveSection({
             <div>
               <h2 className="text-base font-semibold text-text">
                 {report.passed
-                  ? '专业选修总学分已达标'
+                  ? '专业选修全部要求已达标'
                   : report.projectedPassed
-                    ? `已获 ${fmtCredit(report.earnedCredits)} 学分，含本学期在修与下学期已选预计达标（${fmtCredit(report.projectedCredits)} / ${req}）`
-                    : `专业选修尚差 ${fmtCredit(report.shortfallCredits)} 学分`}
+                    ? `已获 ${fmtCredit(report.earnedCredits)} 学分，含本学期在修与下学期已选预计达标`
+                    : report.projectedCredits >= req && !report.crossProjectedPassed
+                      ? `专业选修总量已有 ${fmtCredit(report.projectedCredits)} 学分，仍缺外学院学科交叉 ${fmtCredit(crossShortfallCr)} 学分（${crossShortfallCnt} 门）`
+                      : `专业选修尚差 ${fmtCredit(report.projectedShortfallCredits)} 学分`}
               </h2>
               <p className="mt-0.5 text-xs text-text-muted">
                 {report.ruleTitle}
-                {!report.projectedPassed &&
-                  report.projectedCredits > report.earnedCredits &&
-                  ` · 含在修与已选预计 ${fmtCredit(report.projectedCredits)} / ${req} 学分（仍差 ${fmtCredit(report.projectedShortfallCredits)} 学分）`}
+                {!report.passed &&
+                  ` · 已获 ${fmtCredit(report.earnedCredits)} / 含在修与已选 ${fmtCredit(report.projectedCredits)} 学分`}
               </p>
             </div>
           </div>
@@ -389,7 +401,7 @@ export function MajorElectiveSection({
             <p
               className={cn(
                 'mt-0.5 text-lg font-semibold tabular-nums',
-                report.projectedShortfallCredits > 0
+                report.projectedShortfallCredits > 0 || !report.crossProjectedPassed
                   ? 'text-[var(--cat-course)]'
                   : 'text-text-faint',
               )}
@@ -397,11 +409,13 @@ export function MajorElectiveSection({
               {fmtCredit(report.projectedShortfallCredits)}
             </p>
             <p className="text-[11px] text-text-faint">
-              {exceptionItems.length > 0
-                ? `另有 ${exceptionItems.length} 门无成绩/未通过`
-                : report.projectedShortfallCredits === 0
-                  ? '已覆盖 24 学分目标'
-                  : '仍需补选学分'}
+              {!report.crossProjectedPassed
+                ? `含外学院交叉差 ${fmtCredit(crossShortfallCr)} 学分（${crossShortfallCnt} 门）`
+                : report.mandatoryMissingCourses.length > 0
+                  ? `缺 ${report.mandatoryMissingCourses.length} 门必选课`
+                  : report.projectedShortfallCredits > 0
+                    ? '仍需补选学分'
+                    : '已覆盖 24 学分与交叉要求'}
             </p>
           </div>
         </div>
