@@ -4,6 +4,7 @@
  * 同源 topdf/下载成绩单 PDF → no-cors POST 一并回传飞跃中转端点 → 切回飞跃学分统计页自动解析。
  * 全程用你已登录的教务会话，不碰密码。
  *
+ * v1.7.3：在飞跃站点自报版本号(__feiyueImporterVersion / data-feiyue-importer-version)，供前端向导自动检测旧版并引导更新。
  * v1.7.2：强化教务 HTML 编码检测（不盲信响应头 charset，直接对比 UTF-8 与 GB18030/GBK 内容特征），
  *         彻底杜绝响应头写错 charset 导致的中文乱码与学期识别失败。
  * v1.7.1：教务选课结果 HTML 改用 ArrayBuffer + GBK/GB18030 自动解码，彻底修复中文乱码与当前学期识别；
@@ -20,13 +21,16 @@
 ;(function () {
   if (window.top !== window.self) return
 
-  // 在飞跃站点：只「自报已安装」，供学分统计页的导入向导检测；不注入按钮。
+  // 在飞跃站点：只「自报已安装与版本号」，供学分统计页的导入向导检测安装与更新；不注入按钮。
+  var VERSION = '1.7.3'
   var HOST = location.hostname
   var FEIYUE_HOSTS = ['feiyue.selab.top', 'feiyue.icthub.top', 'winbeau.top']
   if (FEIYUE_HOSTS.indexOf(HOST) >= 0) {
     try {
       window.__feiyueImporterReady = true
+      window.__feiyueImporterVersion = VERSION
       document.documentElement.setAttribute('data-feiyue-importer', 'extension')
+      document.documentElement.setAttribute('data-feiyue-importer-version', VERSION)
       window.dispatchEvent(new Event('feiyue:importer-ready'))
     } catch (e) {}
     return

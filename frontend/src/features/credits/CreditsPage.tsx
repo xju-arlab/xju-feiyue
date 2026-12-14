@@ -170,8 +170,8 @@ export function CreditsPage() {
           <h1 className="font-serif text-2xl font-semibold text-text">
             学分统计
           </h1>
-          <p className="max-w-2xl text-sm text-text-muted">
-            上传《学生成绩明细》PDF 或通过教务扩展一键导入，自动核验通识选修 A–E 模块与 2024/2025 级计算机科学与技术专业选修学分（支持合并在修选课与往期无成绩预警）。
+          <p className="text-sm text-text-muted">
+            上传成绩明细 PDF 或一键导入，自动核验通识选修与计科专业选修学分。
           </p>
         </div>
         <AutoImportButton

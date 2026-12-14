@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "飞跃 · 成绩单一键导入",
-  "version": "1.7.2",
+  "version": "1.7.3",
   "description": "在新疆大学教务系统页面注入「导入飞跃」悬浮按钮，一键导出成绩单并同步抓取选课结果回传到飞跃学分统计。",
   "content_scripts": [
     {
