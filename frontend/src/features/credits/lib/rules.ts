@@ -93,6 +93,22 @@ export function compareSemester(a: string, b: string): number {
   return a.localeCompare(b)
 }
 
+/**
+ * 根据日期推算当前所处教学学期（新疆大学校历）：
+ * - 8–12 月：当年-次年 第一学期（秋季，含 12 月末期末前）
+ * - 1 月：上年-当年 第一学期（秋季期末/出分期）
+ * - 2–6 月：上年-当年 第二学期（春季）
+ * - 7 月：上年-当年 第三学期（夏季小学期）
+ */
+export function getCurrentAcademicSemester(now: Date = new Date()): string {
+  const year = now.getFullYear()
+  const month = now.getMonth() + 1
+  if (month >= 8) return `${year}-${year + 1}学年第一学期`
+  if (month === 1) return `${year - 1}-${year}学年第一学期`
+  if (month <= 6) return `${year - 1}-${year}学年第二学期`
+  return `${year - 1}-${year}学年第三学期`
+}
+
 function maxSemester(semesters: string[]): string {
   let best = ''
   for (const s of semesters) {
@@ -164,25 +180,28 @@ export function isMajorElectiveCourse(input: {
 const STATUS_ORDER: Record<CourseCreditStatus, number> = {
   earned: 0,
   in_progress: 1,
-  ungraded_past: 2,
-  failed: 3,
+  upcoming: 2,
+  ungraded_past: 3,
+  failed: 4,
 }
 
 /**
  * 合并「成绩单记录」与「选课结果记录」，为每门课计算唯一的科目-学分状态：
  * 1. 成绩单中存在任一 `earnedCredit > 0` 记录 → `earned`（按最高已获学分去重，不重复计分）；
- * 2. 成绩单无通过记录，但选课结果中有记录：
- *    - 选课学期 >= 当前选课学期（或无当前选课学期时严格晚于成绩单最晚学期）→ `in_progress`（在修/待出分）；
- *    - 选课学期 < 当前选课学期：
- *      - 若成绩单中已有 `earnedCredit <= 0` 的挂科记录 → `failed`；
- *      - 否则（往期已选但在有效成绩单中完全无记录）→ `ungraded_past`（疑似挂科或尚未录分，不计学分）；
+ * 2. 成绩单无通过记录，但选课结果中有记录（以当前教学学期 `teachingSem` 为基准甄别）：
+ *    - 选课学期 > 当前教学学期 → `upcoming`（下学期已选，处于选课阶段、尚未开课）；
+ *    - 选课学期 === 当前教学学期 → `in_progress`（本学期在修，尚未期末或待出分）；
+ *    - 选课学期 < 当前教学学期：
+ *      - 若成绩单中已有 `earnedCredit <= 0` 的记录 → `failed`（未通过）；
+ *      - 否则（往期已结课学期选了却无成绩）→ `ungraded_past`（已选无成绩，计 0 学分）；
  * 3. 仅成绩单有记录且均 `earnedCredit <= 0` → `failed`。
  */
 export function reconcileCourseStatuses(
   transcriptCourses: ParsedCourse[],
   selectionCourses: SelectedCourse[],
   currentSemester = '',
-  maxGradedSemester = '',
+  _maxGradedSemester = '',
+  now: Date = new Date(),
 ): CourseCreditItem[] {
   const tMap = new Map<string, ParsedCourse[]>()
   for (const c of transcriptCourses) {
@@ -204,12 +223,8 @@ export function reconcileCourseStatuses(
     sMap.set(k, arr)
   }
 
-  const activeSem =
-    currentSemester.trim() ||
-    maxSemester(selectionCourses.map((s) => s.semester))
-  const gradedRef =
-    maxGradedSemester.trim() ||
-    maxSemester(transcriptCourses.map((c) => c.semester))
+  const teachingSem = getCurrentAcademicSemester(now)
+  const fallbackSem = currentSemester.trim() || teachingSem
 
   const allKeys = new Set<string>([...tMap.keys(), ...sMap.keys()])
   const out: CourseCreditItem[] = []
@@ -276,6 +291,7 @@ export function reconcileCourseStatuses(
         course: best.course,
         displayName: best.displayName,
         credit: best.credit || best.earnedCredit,
+        hours: best.hours,
         earnedCredit: best.earnedCredit,
         status: 'earned',
         statusNote: retaken ? '重修通过' : undefined,
@@ -283,6 +299,7 @@ export function reconcileCourseStatuses(
         category: best.category,
         semester: best.semester,
         inPlan: Boolean(plan),
+        isMandatoryElective: Boolean(plan?.mandatory),
         recommendedTerm: plan?.recommendedTerm,
         crossDept: anyCrossDept,
         isCrossDisciplinary: isCross,
@@ -299,14 +316,13 @@ export function reconcileCourseStatuses(
         ? cleanCourseName(latestSel.course)
         : latestSel.name || stripCourseCode(latestSel.course)
 
-      // 判断是否属于「当前/未来在修学期」。
-      const isActiveSemester = activeSem
-        ? compareSemester(latestSel.semester, activeSem) >= 0
-        : gradedRef
-          ? compareSemester(latestSel.semester, gradedRef) > 0
-          : true
+      const selSem = latestSel.semester || fallbackSem
+      const semCmp = parseSemesterKey(selSem)
+        ? compareSemester(selSem, teachingSem)
+        : 0
 
-      if (isActiveSemester) {
+      // 下学期（选课阶段尚未开课）：选课学期晚于当前教学学期。
+      if (semCmp > 0) {
         const prevFail = failedRows[0]
         out.push({
           key,
@@ -315,13 +331,13 @@ export function reconcileCourseStatuses(
           displayName: selDisplay,
           credit: latestSel.credit || prevFail?.credit || 0,
           earnedCredit: 0,
-          status: 'in_progress',
+          status: 'upcoming',
           statusNote: prevFail
-            ? `此前未通过（${prevFail.grade || '0 学分'}），本学期重修在修`
-            : '当前学期已选在修，待出分',
+            ? `此前未通过（${prevFail.grade || '0 学分'}），下学期已选重修`
+            : '下学期已选，尚未开课',
           grade: '',
           category: latestSel.category,
-          semester: latestSel.semester,
+          semester: selSem,
           inPlan: Boolean(plan),
           recommendedTerm: plan?.recommendedTerm,
           crossDept: anyCrossDept,
@@ -333,7 +349,35 @@ export function reconcileCourseStatuses(
         continue
       }
 
-      // 选课学期早于当前选课学期，但有效成绩单无通过记录：
+      // 本学期在修（尚未期末考或成绩尚未录入）：选课学期等于当前教学学期。
+      if (semCmp === 0) {
+        const prevFail = failedRows[0]
+        out.push({
+          key,
+          code: latestSel.code,
+          course: latestSel.course,
+          displayName: selDisplay,
+          credit: latestSel.credit || prevFail?.credit || 0,
+          earnedCredit: 0,
+          status: 'in_progress',
+          statusNote: prevFail
+            ? `此前未通过（${prevFail.grade || '0 学分'}），本学期重修在修`
+            : '本学期在修，待期末/待出分',
+          grade: '',
+          category: latestSel.category,
+          semester: selSem,
+          inPlan: Boolean(plan),
+          recommendedTerm: plan?.recommendedTerm,
+          crossDept: anyCrossDept,
+          isCrossDisciplinary: isCross,
+          isCsOwnCourse: csOwn,
+          offeringDept,
+          genEdModule: selMod,
+        })
+        continue
+      }
+
+      // 选课学期早于当前教学学期，但有效成绩单无通过记录：
       if (failedRows.length > 0) {
         const fail = failedRows[0]!
         out.push({
@@ -342,12 +386,13 @@ export function reconcileCourseStatuses(
           course: fail.course,
           displayName: fail.displayName,
           credit: fail.credit || latestSel.credit,
+          hours: fail.hours,
           earnedCredit: 0,
           status: 'failed',
           statusNote: '成绩未通过，未获得学分',
           grade: fail.grade,
           category: fail.category || latestSel.category,
-          semester: fail.semester || latestSel.semester,
+          semester: fail.semester || selSem,
           inPlan: Boolean(plan),
           recommendedTerm: plan?.recommendedTerm,
           crossDept: anyCrossDept,
@@ -367,11 +412,12 @@ export function reconcileCourseStatuses(
         credit: latestSel.credit,
         earnedCredit: 0,
         status: 'ungraded_past',
-        statusNote: '往期已选但有效成绩单无成绩（可能挂科或未录分，不计学分）',
+        statusNote: '往期已选，有效成绩单暂无成绩（不计学分）',
         grade: '',
         category: latestSel.category,
-        semester: latestSel.semester,
+        semester: selSem,
         inPlan: Boolean(plan),
+        isMandatoryElective: Boolean(plan?.mandatory),
         recommendedTerm: plan?.recommendedTerm,
         crossDept: anyCrossDept,
         isCrossDisciplinary: isCross,
@@ -390,9 +436,10 @@ export function reconcileCourseStatuses(
       course: fail.course,
       displayName: fail.displayName,
       credit: fail.credit,
+      hours: fail.hours,
       earnedCredit: 0,
       status: 'failed',
-      statusNote: '未获得学分（挂科/未通过）',
+      statusNote: '未获得学分',
       grade: fail.grade,
       category: fail.category,
       semester: fail.semester,
@@ -419,28 +466,35 @@ export function reconcileCourseStatuses(
 export function buildMajorElectiveReport(
   allCourses: ParsedCourse[],
   selection: SelectionSnapshot | null = null,
+  now: Date = new Date(),
 ): MajorElectiveReport {
   const majorTranscript = allCourses.filter((c) => isMajorElectiveCourse(c))
   const majorSelection = (selection?.courses ?? []).filter((s) =>
     isMajorElectiveCourse(s),
   )
 
+  const currentAcademicSemester = getCurrentAcademicSemester(now)
   const maxGraded = maxSemester(allCourses.map((c) => c.semester))
   const courses = reconcileCourseStatuses(
     majorTranscript,
     majorSelection,
     selection?.currentSemester ?? '',
     maxGraded,
+    now,
   )
 
   const earned = courses.filter((c) => c.status === 'earned')
   const inProgress = courses.filter((c) => c.status === 'in_progress')
+  const upcoming = courses.filter((c) => c.status === 'upcoming')
   const ungradedPast = courses.filter((c) => c.status === 'ungraded_past')
   const failed = courses.filter((c) => c.status === 'failed')
 
   const earnedCredits = sumItemCredits(earned, 'earnedCredit')
   const inProgressCredits = sumItemCredits(inProgress, 'credit')
-  const projectedCredits = round2(earnedCredits + inProgressCredits)
+  const upcomingCredits = sumItemCredits(upcoming, 'credit')
+  const projectedCredits = round2(
+    earnedCredits + inProgressCredits + upcomingCredits,
+  )
   const ungradedPastCredits = sumItemCredits(ungradedPast, 'credit')
   const failedCredits = sumItemCredits(failed, 'credit')
 
@@ -450,14 +504,18 @@ export function buildMajorElectiveReport(
 
   const crossEarned = earned.filter((c) => c.isCrossDisciplinary)
   const crossInProgress = inProgress.filter((c) => c.isCrossDisciplinary)
+  const crossUpcoming = upcoming.filter((c) => c.isCrossDisciplinary)
   const crossEarnedCredits = sumItemCredits(crossEarned, 'earnedCredit')
   const crossInProgressCredits = sumItemCredits(crossInProgress, 'credit')
+  const crossUpcomingCredits = sumItemCredits(crossUpcoming, 'credit')
   const crossProjectedCredits = round2(
-    crossEarnedCredits + crossInProgressCredits,
+    crossEarnedCredits + crossInProgressCredits + crossUpcomingCredits,
   )
   const crossEarnedCount = crossEarned.length
   const crossInProgressCount = crossInProgress.length
-  const crossProjectedCount = crossEarnedCount + crossInProgressCount
+  const crossUpcomingCount = crossUpcoming.length
+  const crossProjectedCount =
+    crossEarnedCount + crossInProgressCount + crossUpcomingCount
   const crossMinCr = CS_2024_2025_ELECTIVE_RULE.requiredCrossMinCredits
   const crossMinCnt = CS_2024_2025_ELECTIVE_RULE.requiredCrossMinCourses
 
@@ -473,6 +531,29 @@ export function buildMajorElectiveReport(
     }
   })
 
+  const mandatoryPlan = planCourses.filter((p) => p.mandatory)
+  const mandatoryTotalCount = mandatoryPlan.length
+  const mandatoryTotalCredits = round2(
+    mandatoryPlan.reduce((acc, p) => acc + p.credit, 0),
+  )
+  const mandatoryEarnedCount = mandatoryPlan.filter(
+    (p) => p.status === 'earned',
+  ).length
+  const mandatoryInProgressCount = mandatoryPlan.filter(
+    (p) => p.status === 'in_progress',
+  ).length
+  const mandatoryUpcomingCount = mandatoryPlan.filter(
+    (p) => p.status === 'upcoming',
+  ).length
+  const mandatoryMissingCourses = mandatoryPlan.filter(
+    (p) =>
+      p.status !== 'earned' &&
+      p.status !== 'in_progress' &&
+      p.status !== 'upcoming',
+  )
+  const mandatoryPassed = mandatoryEarnedCount === mandatoryTotalCount
+  const mandatoryProjectedPassed = mandatoryMissingCourses.length === 0
+
   return {
     ruleTitle: CS_2024_2025_ELECTIVE_RULE.ruleTitle,
     cohorts: CS_2024_2025_ELECTIVE_RULE.cohorts,
@@ -484,21 +565,33 @@ export function buildMajorElectiveReport(
     requiredCrossMinCourses: crossMinCnt,
     earnedCredits,
     inProgressCredits,
+    upcomingCredits,
     projectedCredits,
     ungradedPastCredits,
     failedCredits,
     earnedCount: earned.length,
     inProgressCount: inProgress.length,
+    upcomingCount: upcoming.length,
     ungradedPastCount: ungradedPast.length,
     failedCount: failed.length,
-    passed: earnedCredits >= req,
-    projectedPassed: projectedCredits >= req,
+    passed: earnedCredits >= req && mandatoryPassed,
+    projectedPassed: projectedCredits >= req && mandatoryProjectedPassed,
     shortfallCredits,
     projectedShortfallCredits,
+    mandatoryTotalCount,
+    mandatoryTotalCredits,
+    mandatoryEarnedCount,
+    mandatoryInProgressCount,
+    mandatoryUpcomingCount,
+    mandatoryMissingCourses,
+    mandatoryPassed,
+    mandatoryProjectedPassed,
     crossEarnedCredits,
     crossEarnedCount,
     crossInProgressCredits,
     crossInProgressCount,
+    crossUpcomingCredits,
+    crossUpcomingCount,
     crossProjectedCredits,
     crossProjectedCount,
     crossPassed:
@@ -506,6 +599,7 @@ export function buildMajorElectiveReport(
     crossProjectedPassed:
       crossProjectedCredits >= crossMinCr && crossProjectedCount >= crossMinCnt,
     hasSelectionData: Boolean(selection && selection.courses.length > 0),
+    currentAcademicSemester,
     currentSemester: selection?.currentSemester ?? '',
     courses,
     planCourses,
@@ -517,6 +611,7 @@ export function buildMajorElectiveReport(
 export function buildReport(
   records: TranscriptRecord[],
   selection: SelectionSnapshot | null = null,
+  now: Date = new Date(),
 ): CreditReport {
   const byModule = new Map<string, TranscriptRecord[]>()
   for (const r of records) {
@@ -525,7 +620,7 @@ export function buildReport(
     byModule.set(r.module, arr)
   }
 
-  // 若携带选课结果，同步计算各模块中「在修 / 往期无成绩」条目（不计入 earnedCredits）。
+  // 若携带选课结果，同步计算各模块中「在修 / 下学期已选 / 往期无成绩」条目（不计入 earnedCredits）。
   const pendingByModule = new Map<string, CourseCreditItem[]>()
   if (selection && selection.courses.length > 0) {
     const genEdParsed: ParsedCourse[] = records.map((r) => ({
@@ -548,6 +643,7 @@ export function buildReport(
       genEdSelected,
       selection.currentSemester,
       maxSemester(records.map((r) => r.semester)),
+      now,
     )
     for (const item of reconciled) {
       if (item.status === 'earned' || !item.genEdModule) continue

@@ -4,6 +4,7 @@ import {
   buildReport,
   compareSemester,
   fmtCredit,
+  getCurrentAcademicSemester,
   reconcileCourseStatuses,
 } from './rules'
 import type {
@@ -181,8 +182,23 @@ function pc(
   }
 }
 
-describe('reconcileCourseStatuses — 科目-学分四态模型', () => {
-  it('区分 earned / in_progress / ungraded_past / failed 且重修去重', () => {
+describe('reconcileCourseStatuses — 区分已修 / 本学期在修 / 下学期已选 / 已选无成绩 / 未通过', () => {
+  // 模拟当前日期：2026-12-14 → 当前教学学期为 2026-2027学年第一学期
+  const NOW = new Date(2026, 11, 14)
+
+  it('按校历推算当前教学学期', () => {
+    expect(getCurrentAcademicSemester(new Date(2026, 11, 14))).toBe(
+      '2026-2027学年第一学期',
+    )
+    expect(getCurrentAcademicSemester(new Date(2027, 0, 10))).toBe(
+      '2026-2027学年第一学期',
+    )
+    expect(getCurrentAcademicSemester(new Date(2027, 3, 15))).toBe(
+      '2026-2027学年第二学期',
+    )
+  })
+
+  it('准确区分 earned / in_progress / upcoming / ungraded_past / failed 且重修去重', () => {
     const transcript: ParsedCourse[] = [
       pc('100446', '电路与电子学', 2, 2, '2024-2025学年第二学期'),
       // 曾挂科但后来重修通过 → 仅计一次 earned
@@ -190,12 +206,22 @@ describe('reconcileCourseStatuses — 科目-学分四态模型', () => {
       pc('100546', '算法设计与分析', 2, 2, '2025-2026学年第二学期', { nature: '重修', grade: '82.0' }),
       // 挂科且未重修
       pc('100549', '云计算技术', 2, 0, '2025-2026学年第二学期', { grade: '41.0' }),
-      // 曾挂科但当前学期正在重修 → in_progress
+      // 曾挂科但下学期正在选重修 → upcoming
       pc('122000026', '计算机系统结构', 2, 0, '2025-2026学年第二学期', { grade: '49.0' }),
     ]
 
     const selection = [
-      // 往期（2026-2027-1）已选但有效成绩单中无记录 → ungraded_past（疑似挂科）
+      // 往期（2025-2026-2）已选但有效成绩单中无记录 → ungraded_past
+      {
+        code: '122000003',
+        course: '[122000003]Python语言程序设计',
+        name: 'Python语言程序设计',
+        credit: 2,
+        category: '理论课 专业-24/选修课-24',
+        status: '选中',
+        semester: '2025-2026学年第二学期',
+      },
+      // 本学期（2026-2027-1）在修未期末 → in_progress
       {
         code: '122000001',
         course: '[122000001]Linux系统管理与编程环境',
@@ -205,7 +231,7 @@ describe('reconcileCourseStatuses — 科目-学分四态模型', () => {
         status: '选中',
         semester: '2026-2027学年第一学期',
       },
-      // 当前学期（2026-2027-2）在修 → in_progress
+      // 下学期（2026-2027-2）已选尚未开课 → upcoming
       {
         code: '122000149',
         course: '[122000149]大数据分析',
@@ -215,7 +241,7 @@ describe('reconcileCourseStatuses — 科目-学分四态模型', () => {
         status: '选中',
         semester: '2026-2027学年第二学期',
       },
-      // 此前挂科、当前学期重修在修 → in_progress
+      // 此前挂科、下学期已选重修 → upcoming
       {
         code: '122000026',
         course: '[122000026]计算机系统结构',
@@ -231,6 +257,8 @@ describe('reconcileCourseStatuses — 科目-学分四态模型', () => {
       transcript,
       selection,
       '2026-2027学年第二学期',
+      '',
+      NOW,
     )
     const byCode = new Map(items.map((x) => [x.code, x]))
 
@@ -244,19 +272,24 @@ describe('reconcileCourseStatuses — 科目-学分四态模型', () => {
     expect(byCode.get('100549')?.status).toBe('failed')
     expect(byCode.get('100549')?.earnedCredit).toBe(0)
 
-    expect(byCode.get('122000001')?.status).toBe('ungraded_past')
+    expect(byCode.get('122000003')?.status).toBe('ungraded_past')
+    expect(byCode.get('122000003')?.earnedCredit).toBe(0)
+
+    expect(byCode.get('122000001')?.status).toBe('in_progress')
     expect(byCode.get('122000001')?.earnedCredit).toBe(0)
 
-    expect(byCode.get('122000149')?.status).toBe('in_progress')
+    expect(byCode.get('122000149')?.status).toBe('upcoming')
     expect(byCode.get('122000149')?.earnedCredit).toBe(0)
 
-    expect(byCode.get('122000026')?.status).toBe('in_progress')
-    expect(byCode.get('122000026')?.statusNote).toContain('重修在修')
+    expect(byCode.get('122000026')?.status).toBe('upcoming')
+    expect(byCode.get('122000026')?.statusNote).toContain('重修')
   })
 })
 
 describe('buildMajorElectiveReport — 2024/2025 计科专业选修自查', () => {
-  it('按真实三年级数据汇总：已获 12 + 在修 9 = 预计 21，往期无成绩 4 不计入已获与预计', () => {
+  const NOW = new Date(2026, 11, 14)
+
+  it('按真实三年级数据汇总：已获 12 + 本学期在修 4 + 下学期已选 9 = 预计 25', () => {
     const transcript: ParsedCourse[] = [
       pc('122000194', '信息学科导论（计科）', 0.5, 0.5, '2024-2025学年第一学期'),
       pc('100446', '电路与电子学', 2, 2, '2024-2025学年第二学期'),
@@ -277,7 +310,7 @@ describe('buildMajorElectiveReport — 2024/2025 计科专业选修自查', () =
       zydm: '1040',
       zymc: '计算机科学与技术',
       courses: [
-        // 往期已选无成绩（4 学分）
+        // 本学期（2026-2027-1）在修未期末（4 学分）
         {
           code: '122000001',
           course: '[122000001]Linux系统管理与编程环境',
@@ -296,7 +329,7 @@ describe('buildMajorElectiveReport — 2024/2025 计科专业选修自查', () =
           status: '选中',
           semester: '2026-2027学年第一学期',
         },
-        // 当前学期在修（9 学分）
+        // 下学期（2026-2027-2）选课阶段尚未开课（9 学分）
         {
           code: '122000149',
           course: '[122000149]大数据分析',
@@ -345,25 +378,34 @@ describe('buildMajorElectiveReport — 2024/2025 计科专业选修自查', () =
       ],
     }
 
-    const rep = buildMajorElectiveReport(transcript, selection)
+    const rep = buildMajorElectiveReport(transcript, selection, NOW)
     expect(rep.earnedCredits).toBe(12)
-    expect(rep.inProgressCredits).toBe(9)
-    expect(rep.projectedCredits).toBe(21)
-    expect(rep.ungradedPastCredits).toBe(4)
+    expect(rep.inProgressCredits).toBe(4)
+    expect(rep.upcomingCredits).toBe(9)
+    expect(rep.projectedCredits).toBe(25)
+    expect(rep.ungradedPastCredits).toBe(0)
     expect(rep.failedCredits).toBe(0)
     expect(rep.passed).toBe(false)
-    expect(rep.projectedPassed).toBe(false)
+    expect(rep.projectedPassed).toBe(true)
     expect(rep.shortfallCredits).toBe(12)
-    expect(rep.projectedShortfallCredits).toBe(3)
+    expect(rep.projectedShortfallCredits).toBe(0)
+    // 8 门蓝星必选课：已修 7 门 + 本学期在修 1 门（智能手机应用开发）→ 预计全部覆盖
+    expect(rep.mandatoryTotalCount).toBe(8)
+    expect(rep.mandatoryTotalCredits).toBe(14)
+    expect(rep.mandatoryEarnedCount).toBe(7)
+    expect(rep.mandatoryInProgressCount).toBe(1)
+    expect(rep.mandatoryMissingCourses).toHaveLength(0)
+    expect(rep.mandatoryPassed).toBe(false)
+    expect(rep.mandatoryProjectedPassed).toBe(true)
     expect(rep.planCourses).toHaveLength(20)
     expect(rep.planCourses.find((p) => p.code === '122000148')?.status).toBe(
       'earned',
     )
-    expect(rep.planCourses.find((p) => p.code === '122000149')?.status).toBe(
+    expect(rep.planCourses.find((p) => p.code === '122000001')?.status).toBe(
       'in_progress',
     )
-    expect(rep.planCourses.find((p) => p.code === '122000001')?.status).toBe(
-      'ungraded_past',
+    expect(rep.planCourses.find((p) => p.code === '122000149')?.status).toBe(
+      'upcoming',
     )
     expect(rep.planCourses.find((p) => p.code === '100549')?.status).toBe(
       'not_taken',
@@ -386,11 +428,11 @@ describe('buildReport — 结合选课结果附加通识未出分条目', () => 
           credit: 1,
           category: 'C.历史、文学与文化 通识教育/任选课',
           status: '选中',
-          semester: '2026-2027学年第一学期',
+          semester: '2025-2026学年第二学期',
         },
       ],
     }
-    const rep = buildReport(basePass(), selection)
+    const rep = buildReport(basePass(), selection, new Date(2026, 11, 14))
     const c = mod(rep.modules, 'C')
     expect(c.earnedCredits).toBe(2)
     expect(c.pendingItems).toHaveLength(1)

@@ -4,6 +4,8 @@
  * 同源 topdf/下载成绩单 PDF → no-cors POST 一并回传飞跃中转端点 → 切回飞跃学分统计页自动解析。
  * 全程用你已登录的教务会话，不碰密码。
  *
+ * v1.7.1：教务选课结果 HTML 改用 ArrayBuffer + GBK/GB18030 自动解码，彻底修复中文乱码与当前学期识别；
+ *         悬浮按钮文案精简为「导入飞跃」。
  * v1.7.0：融合用户脚本 v1.6.2 的 PDF 下载重试校验(fetchPdfRetry，防 topdf 异步未落盘)；
  *         兼容 webvpn1 新域名与 feiyue.icthub.top；同源抓取选课结果(含当前学期在修/往期已选)
  *         并随成绩单 PDF 一并回传，支撑专业选修自查与科目-学分状态判定；render 文本改用 textContent。
@@ -98,7 +100,7 @@
     btn.appendChild(icSpan)
     btn.appendChild(txtSpan)
   }
-  function idle() { busy = false; render('default', IC_DOWNLOAD, '导入飞跃 · 成绩单') }
+  function idle() { busy = false; render('default', IC_DOWNLOAD, '导入飞跃') }
   function reset(ms) { setTimeout(idle, ms) }
   idle()
 
@@ -164,10 +166,26 @@
     return courses
   }
 
+  function decodeHtmlResponse(r) {
+    var ct = (r.headers && r.headers.get('content-type')) || ''
+    return r.arrayBuffer().then(function (buf) {
+      var m = ct.match(/charset=([^\s;]+)/i)
+      if (m) {
+        try { return new TextDecoder(m[1].trim()).decode(buf) } catch (e) {}
+      }
+      var utf8 = new TextDecoder('utf-8').decode(buf)
+      if (utf8.indexOf('\ufffd') >= 0 || /charset\s*=\s*["']?\s*gb/i.test(utf8)) {
+        try { return new TextDecoder('gb18030').decode(buf) } catch (e) {}
+        try { return new TextDecoder('gbk').decode(buf) } catch (e) {}
+      }
+      return utf8
+    })
+  }
+
   function fetchSelectionSnapshot() {
     var parser = new DOMParser()
     return fetch(ZXJG_URL, { credentials: 'include' })
-      .then(function (r) { if (!r.ok) throw new Error('zxjg ' + r.status); return r.text() })
+      .then(function (r) { if (!r.ok) throw new Error('zxjg ' + r.status); return decodeHtmlResponse(r) })
       .then(function (html) {
         var doc = parser.parseFromString(html, 'text/html')
         var val = function (id) {
@@ -198,7 +216,7 @@
           '&zydm=' + encodeURIComponent(zydm)
 
         return fetch(allUrl, { credentials: 'include' })
-          .then(function (r) { if (!r.ok) return base; return r.text().then(function (allHtml) {
+          .then(function (r) { if (!r.ok) return base; return decodeHtmlResponse(r).then(function (allHtml) {
             if (!allHtml || /受限制或者无效的页面/.test(allHtml)) return base
             var allDoc = parser.parseFromString(allHtml, 'text/html')
             var allCourses = parseAllSelectionDoc(allDoc, currentSemester)

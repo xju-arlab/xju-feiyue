@@ -20,15 +20,17 @@ export type RawTextItem = {
 }
 
 /**
- * 科目-学分四态模型：
+ * 科目-学分状态模型：
  * - earned：成绩单存在且获得学分 > 0（唯一正式计入已获学分的口径）
- * - in_progress：成绩单暂无通过记录，但在当前/未来选课学期中已选中（计入预计学分，不计入已获）
- * - ungraded_past：往期选课结果中显示「选中」，但有效成绩单中查无成绩（可能挂科未获学分或尚未录分；计 0 学分并醒目预警）
- * - failed：成绩单中存在记录但获得学分 <= 0，且无重修通过/在修记录（计 0 学分）
+ * - in_progress：属于当前教学学期，已在选课结果中选中、尚未期末或待出分（计入预计学分）
+ * - upcoming：属于下学期/未来学期，处于选课阶段、尚未开课（计入预计学分，与本学期在修区分）
+ * - ungraded_past：往期已结课学期选课结果中显示「选中」，但有效成绩单中查无成绩（计 0 学分）
+ * - failed：成绩单中存在记录但获得学分 <= 0，且无重修通过/在修/已选记录（计 0 学分）
  */
 export type CourseCreditStatus =
   | 'earned'
   | 'in_progress'
+  | 'upcoming'
   | 'ungraded_past'
   | 'failed'
 
@@ -42,6 +44,8 @@ export type ParsedCourse = {
   displayName: string
   /** 「学分」列（计划学分）。 */
   credit: number
+  /** 「总学时」列（无则为 0）。 */
+  hours?: number | undefined
   /** 「获得学分」列（达标判定口径）。 */
   earnedCredit: number
   /** 「成绩」列原文（数字 / 合格 / 优秀 / 不及格…）。 */
@@ -95,6 +99,8 @@ export type CourseCreditItem = {
   displayName: string
   /** 计划学分。 */
   credit: number
+  /** 总学时（来自成绩单，无则 0）。 */
+  hours?: number | undefined
   /** 已获学分（仅 earned > 0，其余状态恒为 0）。 */
   earnedCredit: number
   status: CourseCreditStatus
@@ -105,6 +111,8 @@ export type CourseCreditItem = {
   semester: string
   /** 是否在 2024/2025 计科专业内选修进程表内。 */
   inPlan: boolean
+  /** 是否为专业选修中的必选课（进程表带 * / 蓝星标记，共 8 门 14 学分）。 */
+  isMandatoryElective?: boolean | undefined
   /** 进程表建议修读学期（如 3-1 / 3-2）。 */
   recommendedTerm?: string | undefined
   /** 选课结果是否标注「外年级/专业选课」。 */
@@ -129,6 +137,8 @@ export type TranscriptRecord = {
   module: string
   /** 「学分」列（计划学分）。 */
   credit: number
+  /** 「总学时」列（无则为 0）。 */
+  hours?: number | undefined
   /** 「获得学分」列（达标判定口径）。 */
   earnedCredit: number
   /** 「成绩」列原文（数字 / 合格 / 优秀…）。 */
@@ -197,6 +207,8 @@ export type PlanElectiveCourse = {
   credit: number
   recommendedTerm: string
   season: '秋季' | '春季'
+  /** 是否为专业选修中的必选课（教学进程表带 * / 蓝星标记）。 */
+  mandatory?: boolean
 }
 
 /** 2024 / 2025 级计算机科学与技术专业选修自查报告。 */
@@ -210,34 +222,51 @@ export type MajorElectiveReport = {
   requiredCrossMinCourses: number
   /** 严格已获学分（仅 earned）。 */
   earnedCredits: number
-  /** 当前/未来学期在修学分（仅 in_progress）。 */
+  /** 本学期在修学分（当前学期未期末/待出分，仅 in_progress）。 */
   inProgressCredits: number
-  /** 含当前在修预计学分 = earnedCredits + inProgressCredits（不含往期无成绩与挂科）。 */
+  /** 下学期已选学分（选课阶段尚未开课，仅 upcoming）。 */
+  upcomingCredits: number
+  /** 含本学期在修与下学期已选的预计总学分（不含往期已选无成绩与未通过）。 */
   projectedCredits: number
-  /** 往期选课中已选但有效成绩单无成绩的学分（疑似挂科或未出分，不计入已获与预计）。 */
+  /** 往期已选无成绩学分（不计入已获与预计）。 */
   ungradedPastCredits: number
-  /** 成绩单中明确未获学分（挂科）的课程原计划学分。 */
+  /** 成绩单中明确未获学分（未通过）的课程原计划学分。 */
   failedCredits: number
   earnedCount: number
   inProgressCount: number
+  upcomingCount: number
   ungradedPastCount: number
   failedCount: number
-  /** 正式达标：已获学分 >= requiredTotalCredits。 */
+  /** 正式达标：已获学分 >= requiredTotalCredits 且必选专业选修课全部已修。 */
   passed: boolean
-  /** 含在修预计达标：projectedCredits >= requiredTotalCredits。 */
+  /** 含在修与下学期已选预计达标。 */
   projectedPassed: boolean
   shortfallCredits: number
   projectedShortfallCredits: number
+  /** 专业选修中的必选课（进程表蓝星 8 门 · 14 学分）核验。 */
+  mandatoryTotalCount: number
+  mandatoryTotalCredits: number
+  mandatoryEarnedCount: number
+  mandatoryInProgressCount: number
+  mandatoryUpcomingCount: number
+  mandatoryMissingCourses: PlanElectiveCourse[]
+  mandatoryPassed: boolean
+  mandatoryProjectedPassed: boolean
   /** 外学院学科交叉课参考统计（不含计算机学院课程；基于大三第一学期参考课表与类别规则）。 */
   crossEarnedCredits: number
   crossEarnedCount: number
   crossInProgressCredits: number
   crossInProgressCount: number
+  crossUpcomingCredits: number
+  crossUpcomingCount: number
   crossProjectedCredits: number
   crossProjectedCount: number
   crossPassed: boolean
   crossProjectedPassed: boolean
   hasSelectionData: boolean
+  /** 当前教学学期（由日期推算，如 `2026-2027学年第一学期`）。 */
+  currentAcademicSemester: string
+  /** 教务选课页当前选课学期（如 `2026-2027学年第二学期`）。 */
   currentSemester: string
   courses: CourseCreditItem[]
   planCourses: Array<

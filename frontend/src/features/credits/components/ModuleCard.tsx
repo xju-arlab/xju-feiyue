@@ -159,20 +159,26 @@ export function ModuleCard({ stat }: { stat: ModuleStat }) {
                       className={cn(
                         'shrink-0 tabular-nums',
                         item.status === 'in_progress'
-                          ? 'text-sky-600 dark:text-sky-400'
-                          : 'text-amber-600 dark:text-amber-400',
+                          ? 'text-[var(--cat-kaggle)]'
+                          : item.status === 'upcoming'
+                            ? 'text-[var(--cat-recommend)]'
+                            : 'text-[var(--cat-course)]',
                       )}
                     >
                       {item.status === 'in_progress'
-                        ? `在修 ${fmtCredit(item.credit)}`
-                        : `无成绩 0/${fmtCredit(item.credit)}`}
+                        ? `本学期在修 ${fmtCredit(item.credit)}`
+                        : item.status === 'upcoming'
+                          ? `下学期已选 ${fmtCredit(item.credit)}`
+                          : `已选无成绩 0/${fmtCredit(item.credit)}`}
                     </span>
                   </div>
                   <p className="mt-0.5 text-[11px] text-text-faint">
                     {item.semester}
-                    {item.status === 'ungraded_past'
-                      ? ' · 往期已选无成绩（可能挂科）'
-                      : ' · 在修待出分'}
+                    {item.status === 'in_progress'
+                      ? ' · 待期末/待出分'
+                      : item.status === 'upcoming'
+                        ? ' · 选课阶段未开课'
+                        : ' · 已选无成绩'}
                   </p>
                 </li>
               ))}

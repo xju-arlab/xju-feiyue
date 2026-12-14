@@ -1,7 +1,7 @@
-import { useState } from 'react'
 import {
-  AlertTriangle,
+  AlertCircle,
   BookOpen,
+  CalendarClock,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -9,7 +9,6 @@ import {
   Info,
   XCircle,
 } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import {
@@ -17,474 +16,610 @@ import {
   CROSS_DISCIPLINARY_XLSX_URL,
 } from '../crossDisciplinaryData'
 import { fmtCredit } from '../lib/rules'
-import type { CourseCreditStatus, MajorElectiveReport } from '../types'
-
-type FilterKey = 'all' | CourseCreditStatus
-
-const STATUS_META: Record<
+import type {
+  CourseCreditItem,
   CourseCreditStatus,
-  { label: string; badgeClass: string; creditClass: string }
+  MajorElectiveReport,
+} from '../types'
+
+/** Notion 风格无边框 12% tint 标签（与 tokens.css 调色板对齐）。 */
+const STATUS_STYLE: Record<
+  CourseCreditStatus,
+  { label: string; tagStyle: React.CSSProperties; creditColor: string }
 > = {
   earned: {
     label: '已获学分',
-    badgeClass:
-      'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-    creditClass: 'text-emerald-700 dark:text-emerald-400',
+    tagStyle: { background: 'var(--tag-tools-bg)', color: 'var(--cat-tools)' },
+    creditColor: 'text-[var(--cat-tools)]',
   },
   in_progress: {
-    label: '在修 · 待出分',
-    badgeClass:
-      'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400',
-    creditClass: 'text-sky-700 dark:text-sky-400',
+    label: '本学期在修',
+    tagStyle: { background: 'var(--tag-kaggle-bg)', color: 'var(--cat-kaggle)' },
+    creditColor: 'text-[var(--cat-kaggle)]',
+  },
+  upcoming: {
+    label: '下学期已选',
+    tagStyle: {
+      background: 'var(--tag-recommend-bg)',
+      color: 'var(--cat-recommend)',
+    },
+    creditColor: 'text-[var(--cat-recommend)]',
   },
   ungraded_past: {
-    label: '已选无成绩 · 疑似挂科',
-    badgeClass:
-      'border-amber-500/50 bg-amber-500/10 text-amber-700 dark:text-amber-400',
-    creditClass: 'text-amber-700 dark:text-amber-400',
+    label: '已选无成绩',
+    tagStyle: { background: 'var(--tag-course-bg)', color: 'var(--cat-course)' },
+    creditColor: 'text-[var(--cat-course)]',
   },
   failed: {
-    label: '未通过 · 0 学分',
-    badgeClass: 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-400',
-    creditClass: 'text-red-600 dark:text-red-400',
+    label: '未通过',
+    tagStyle: {
+      background: 'var(--tag-research-bg)',
+      color: 'var(--cat-research)',
+    },
+    creditColor: 'text-[var(--cat-research)]',
   },
 }
 
-/** 2024 / 2025 级计算机科学与技术专业选修三年级自查视图。 */
+function buildMetaLine(item: CourseCreditItem): string {
+  const parts: string[] = []
+  if (item.semester) parts.push(item.semester)
+  if (item.hours && item.hours > 0) {
+    parts.push(`${fmtCredit(item.hours)} 学时`)
+  }
+  if (item.category) parts.push(item.category)
+  if (item.grade) parts.push(`成绩 ${item.grade}`)
+  if (item.inPlan && item.recommendedTerm) {
+    parts.push(`进程表 ${item.recommendedTerm}`)
+  } else if (item.offeringDept) {
+    parts.push(item.offeringDept)
+  } else if (item.isCsOwnCourse && !item.inPlan) {
+    parts.push('计算机学院课程')
+  }
+  if (item.crossDept) parts.push('外年级/专业选课')
+  return parts.join(' · ')
+}
+
+/** 单张 Notion 课程卡片（三种状态卡片共用组件，与 ModuleCard 视觉对齐）。 */
+function CourseGroupCard({
+  title,
+  subtitle,
+  credits,
+  creditPrefix,
+  count,
+  emptyText,
+  accentVar,
+  tagStyle,
+  tagLabel,
+  items,
+}: {
+  title: string
+  subtitle: string
+  credits: number
+  creditPrefix?: string
+  count: number
+  emptyText: string
+  accentVar: string
+  tagStyle: React.CSSProperties
+  tagLabel: string
+  items: CourseCreditItem[]
+}) {
+  return (
+    <Card className="flex flex-col border-border bg-bg shadow-none">
+      <CardHeader className="gap-1.5 border-b border-border pb-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-serif text-base font-semibold text-text">
+            {title}
+          </span>
+          <span
+            className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium"
+            style={tagStyle}
+          >
+            {tagLabel} · {count} 门
+          </span>
+        </div>
+        <div className="flex items-baseline justify-between gap-2">
+          <span
+            className="text-2xl font-semibold tabular-nums"
+            style={{ color: count > 0 ? accentVar : 'var(--color-text-faint)' }}
+          >
+            {count > 0 && creditPrefix ? creditPrefix : ''}
+            {fmtCredit(credits)}
+            <span className="ml-1 text-xs font-normal text-text-faint">
+              学分
+            </span>
+          </span>
+          <span className="truncate text-[11px] text-text-faint">
+            {subtitle}
+          </span>
+        </div>
+      </CardHeader>
+
+      <CardContent className="flex-1 pt-3">
+        {items.length === 0 ? (
+          <p className="py-4 text-center text-xs text-text-faint">
+            {emptyText}
+          </p>
+        ) : (
+          <ul className="divide-y divide-border/70">
+            {items.map((item) => (
+              <li key={item.key} className="py-2.5 first:pt-0 last:pb-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-sm font-medium text-text">
+                        {item.displayName}
+                      </span>
+                      {item.isMandatoryElective && (
+                        <span
+                          className="rounded px-1 py-0.5 text-[10px] font-medium"
+                          style={{
+                            background: 'var(--tag-course-bg)',
+                            color: 'var(--cat-course)',
+                          }}
+                        >
+                          必选
+                        </span>
+                      )}
+                      {item.isCrossDisciplinary && (
+                        <span
+                          className="rounded px-1 py-0.5 text-[10px] font-medium"
+                          style={{
+                            background: 'var(--tag-recommend-bg)',
+                            color: 'var(--cat-recommend)',
+                          }}
+                        >
+                          外学院交叉
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-[11px] leading-relaxed text-text-faint">
+                      {item.code ? `${item.code} · ` : ''}
+                      {buildMetaLine(item)}
+                    </p>
+                  </div>
+                  <span
+                    className="shrink-0 text-xs font-medium tabular-nums"
+                    style={{ color: accentVar }}
+                  >
+                    {item.status === 'earned'
+                      ? `${fmtCredit(item.earnedCredit)} 学分`
+                      : `+${fmtCredit(item.credit)} 学分`}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+/** 2024 / 2025 级计算机科学与技术专业选修三年级自查视图（Notion 风格 · 三类课程卡片）。 */
 export function MajorElectiveSection({
   report,
 }: {
   report: MajorElectiveReport
 }) {
-  const [filter, setFilter] = useState<FilterKey>('all')
-
-  const earnedPct = Math.min(
-    100,
-    (report.earnedCredits / report.requiredTotalCredits) * 100,
+  const earnedItems = report.courses.filter((c) => c.status === 'earned')
+  const inProgressItems = report.courses.filter(
+    (c) => c.status === 'in_progress',
   )
-  const inProgressPct = Math.min(
-    Math.max(0, 100 - earnedPct),
-    (report.inProgressCredits / report.requiredTotalCredits) * 100,
+  const upcomingItems = report.courses.filter((c) => c.status === 'upcoming')
+  const exceptionItems = report.courses.filter(
+    (c) => c.status === 'ungraded_past' || c.status === 'failed',
   )
 
-  const filtered =
-    filter === 'all'
-      ? report.courses
-      : report.courses.filter((c) => c.status === filter)
+  const req = report.requiredTotalCredits
+  const totalSpan = Math.max(
+    req,
+    report.earnedCredits + report.inProgressCredits + report.upcomingCredits,
+  )
+  const earnedPct = (report.earnedCredits / totalSpan) * 100
+  const inProgressPct = (report.inProgressCredits / totalSpan) * 100
+  const upcomingPct = (report.upcomingCredits / totalSpan) * 100
+  const missingPct = (report.projectedShortfallCredits / totalSpan) * 100
 
-  const filterTabs: Array<{ key: FilterKey; label: string; count: number }> = [
-    { key: 'all', label: '全部', count: report.courses.length },
-    { key: 'earned', label: '已获学分', count: report.earnedCount },
-    { key: 'in_progress', label: '当前在修', count: report.inProgressCount },
-    {
-      key: 'ungraded_past',
-      label: '已选无成绩',
-      count: report.ungradedPastCount,
-    },
-    { key: 'failed', label: '未通过', count: report.failedCount },
-  ]
-
-  const bannerTone = report.passed
-    ? 'border-emerald-500/40 bg-emerald-500/5'
-    : report.projectedPassed
-      ? 'border-sky-500/40 bg-sky-500/5'
-      : 'border-red-500/40 bg-red-500/5'
+  const upcomingSemLabel =
+    upcomingItems[0]?.semester || report.currentSemester || '选课阶段 · 未开课'
 
   return (
     <div className="flex flex-col gap-6">
-      {/* 顶部总览卡片 */}
-      <div className={cn('rounded-xl border p-5', bannerTone)}>
-        <div className="flex items-start gap-3">
-          {report.passed ? (
-            <CheckCircle2
-              className="mt-0.5 size-7 shrink-0 text-emerald-600 dark:text-emerald-400"
-              aria-hidden
-            />
-          ) : report.projectedPassed ? (
-            <Clock
-              className="mt-0.5 size-7 shrink-0 text-sky-600 dark:text-sky-400"
-              aria-hidden
-            />
-          ) : (
-            <XCircle
-              className="mt-0.5 size-7 shrink-0 text-red-600 dark:text-red-400"
-              aria-hidden
-            />
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="text-lg font-semibold text-text">
-              {report.passed
-                ? `专业选修总学分：已修满 ${fmtCredit(report.earnedCredits)} / ${report.requiredTotalCredits} 学分`
-                : report.projectedPassed
-                  ? `已修 ${fmtCredit(report.earnedCredits)} 学分，含当前在修预计达标（${fmtCredit(report.projectedCredits)} / ${report.requiredTotalCredits}）`
-                  : `专业选修总学分：已修 ${fmtCredit(report.earnedCredits)} / ${report.requiredTotalCredits} 学分（尚差 ${fmtCredit(report.shortfallCredits)} 学分）`}
-            </p>
-            <p className="mt-0.5 text-xs text-text-muted">
-              {report.ruleTitle} · 含在修预计 {fmtCredit(report.projectedCredits)}{' '}
-              学分
-              {!report.projectedPassed &&
-                report.inProgressCredits > 0 &&
-                `（含在修仍差 ${fmtCredit(report.projectedShortfallCredits)} 学分）`}
-            </p>
+      {/* 顶部总览：Notion 素白卡片 + 三段进度条 + 细线指标栏 */}
+      <section className="rounded-lg border border-border bg-bg p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            {report.passed ? (
+              <CheckCircle2
+                className="mt-0.5 size-5 shrink-0 text-[var(--cat-tools)]"
+                aria-hidden
+              />
+            ) : report.projectedPassed ? (
+              <CalendarClock
+                className="mt-0.5 size-5 shrink-0 text-[var(--cat-kaggle)]"
+                aria-hidden
+              />
+            ) : (
+              <AlertCircle
+                className="mt-0.5 size-5 shrink-0 text-[var(--cat-course)]"
+                aria-hidden
+              />
+            )}
+            <div>
+              <h2 className="text-base font-semibold text-text">
+                {report.passed
+                  ? '专业选修总学分已达标'
+                  : report.projectedPassed
+                    ? `已获 ${fmtCredit(report.earnedCredits)} 学分，含本学期在修与下学期已选预计达标（${fmtCredit(report.projectedCredits)} / ${req}）`
+                    : `专业选修尚差 ${fmtCredit(report.shortfallCredits)} 学分`}
+              </h2>
+              <p className="mt-0.5 text-xs text-text-muted">
+                {report.ruleTitle}
+                {!report.projectedPassed &&
+                  report.projectedCredits > report.earnedCredits &&
+                  ` · 含在修与已选预计 ${fmtCredit(report.projectedCredits)} / ${req} 学分（仍差 ${fmtCredit(report.projectedShortfallCredits)} 学分）`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-baseline gap-1 tabular-nums">
+            <span className="font-serif text-2xl font-semibold text-text">
+              {fmtCredit(report.earnedCredits)}
+            </span>
+            <span className="text-sm text-text-faint">/ {req} 学分</span>
           </div>
         </div>
 
-        {/* 双段学分进度条：绿色=已获学分，蓝色=当前在修 */}
-        <div className="mt-4 space-y-1.5">
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-bg-subtle">
-            <div
-              className="h-full bg-emerald-500 transition-all"
-              style={{ width: `${earnedPct}%` }}
-            />
+        {/* 四段进度条：已获得（绿）+ 这学期待考试（蓝）+ 下学期已选（紫）+ 未选/尚差（暖灰） */}
+        <div className="mt-4 space-y-2">
+          <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-bg-subtle">
+            {earnedPct > 0 && (
+              <div
+                className="h-full transition-all"
+                style={{ width: `${earnedPct}%`, background: 'var(--cat-tools)' }}
+              />
+            )}
             {inProgressPct > 0 && (
               <div
-                className="h-full bg-sky-500/80 transition-all"
-                style={{ width: `${inProgressPct}%` }}
+                className="h-full transition-all"
+                style={{
+                  width: `${inProgressPct}%`,
+                  background: 'var(--cat-kaggle)',
+                }}
+              />
+            )}
+            {upcomingPct > 0 && (
+              <div
+                className="h-full transition-all"
+                style={{
+                  width: `${upcomingPct}%`,
+                  background: 'var(--cat-recommend)',
+                }}
+              />
+            )}
+            {missingPct > 0 && (
+              <div
+                className="h-full transition-all"
+                style={{
+                  width: `${missingPct}%`,
+                  background: 'var(--line-strong)',
+                }}
               />
             )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-faint">
-            <span className="flex items-center gap-3">
-              <span className="inline-flex items-center gap-1">
-                <span className="size-2 rounded-full bg-emerald-500" />
-                已获学分 {fmtCredit(report.earnedCredits)}
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="size-2 rounded-full"
+                  style={{ background: 'var(--cat-tools)' }}
+                />
+                已获得 {fmtCredit(report.earnedCredits)}
               </span>
-              {report.inProgressCredits > 0 && (
-                <span className="inline-flex items-center gap-1">
-                  <span className="size-2 rounded-full bg-sky-500/80" />
-                  当前在修 +{fmtCredit(report.inProgressCredits)}
-                </span>
-              )}
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="size-2 rounded-full"
+                  style={{ background: 'var(--cat-kaggle)' }}
+                />
+                这学期待考试 {fmtCredit(report.inProgressCredits)}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="size-2 rounded-full"
+                  style={{ background: 'var(--cat-recommend)' }}
+                />
+                下学期已选 {fmtCredit(report.upcomingCredits)}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span
+                  className="size-2 rounded-full"
+                  style={{ background: 'var(--line-strong)' }}
+                />
+                未选/尚差 {fmtCredit(report.projectedShortfallCredits)}
+              </span>
             </span>
-            <span>目标：{report.requiredTotalCredits} 学分</span>
+            <span>目标 {req} 学分</span>
           </div>
         </div>
 
-        {/* 四态学分统计格 */}
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-lg border border-border bg-bg p-3">
-            <p className="text-xs text-text-muted">已获学分</p>
-            <p className="mt-0.5 text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+        {/* 四格属性条 */}
+        <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-4">
+          <div className="bg-bg px-3.5 py-2.5">
+            <p className="text-[11px] text-text-muted">已获得</p>
+            <p className="mt-0.5 text-lg font-semibold tabular-nums text-[var(--cat-tools)]">
               {fmtCredit(report.earnedCredits)}
             </p>
             <p className="text-[11px] text-text-faint">
-              {report.earnedCount} 门 · 正式计入
+              {report.earnedCount} 门 · 已出分
             </p>
           </div>
-          <div className="rounded-lg border border-border bg-bg p-3">
-            <p className="text-xs text-text-muted">当前在修</p>
-            <p className="mt-0.5 text-xl font-semibold tabular-nums text-sky-600 dark:text-sky-400">
-              +{fmtCredit(report.inProgressCredits)}
+          <div className="bg-bg px-3.5 py-2.5">
+            <p className="text-[11px] text-text-muted">这学期待考试</p>
+            <p
+              className={cn(
+                'mt-0.5 text-lg font-semibold tabular-nums',
+                report.inProgressCount > 0
+                  ? 'text-[var(--cat-kaggle)]'
+                  : 'text-text-faint',
+              )}
+            >
+              {report.inProgressCredits > 0
+                ? `+${fmtCredit(report.inProgressCredits)}`
+                : '0'}
             </p>
             <p className="truncate text-[11px] text-text-faint">
-              {report.hasSelectionData
-                ? `${report.inProgressCount} 门${report.currentSemester ? ` · ${report.currentSemester}` : ''}`
-                : '需自动导入选课结果'}
+              {report.inProgressCount} 门 · 待期末/待出分
             </p>
           </div>
-          <div
-            className={cn(
-              'rounded-lg border bg-bg p-3',
-              report.ungradedPastCount > 0
-                ? 'border-amber-500/50'
-                : 'border-border',
-            )}
-          >
-            <p className="text-xs text-text-muted">往期已选无成绩</p>
+          <div className="bg-bg px-3.5 py-2.5">
+            <p className="text-[11px] text-text-muted">下学期已选</p>
             <p
               className={cn(
-                'mt-0.5 text-xl font-semibold tabular-nums',
-                report.ungradedPastCount > 0
-                  ? 'text-amber-600 dark:text-amber-400'
+                'mt-0.5 text-lg font-semibold tabular-nums',
+                report.upcomingCount > 0
+                  ? 'text-[var(--cat-recommend)]'
                   : 'text-text-faint',
               )}
             >
-              {fmtCredit(report.ungradedPastCredits)}
+              {report.upcomingCredits > 0
+                ? `+${fmtCredit(report.upcomingCredits)}`
+                : '0'}
             </p>
-            <p className="text-[11px] text-text-faint">
-              {report.ungradedPastCount} 门 · 不计学分（需核实）
+            <p className="truncate text-[11px] text-text-faint">
+              {report.upcomingCount} 门 · 选课阶段未开课
             </p>
           </div>
-          <div
-            className={cn(
-              'rounded-lg border bg-bg p-3',
-              report.failedCount > 0 ? 'border-red-500/50' : 'border-border',
-            )}
-          >
-            <p className="text-xs text-text-muted">挂科 / 0 学分</p>
+          <div className="bg-bg px-3.5 py-2.5">
+            <p className="text-[11px] text-text-muted">未选 / 尚差</p>
             <p
               className={cn(
-                'mt-0.5 text-xl font-semibold tabular-nums',
-                report.failedCount > 0
-                  ? 'text-red-600 dark:text-red-400'
+                'mt-0.5 text-lg font-semibold tabular-nums',
+                report.projectedShortfallCredits > 0
+                  ? 'text-[var(--cat-course)]'
                   : 'text-text-faint',
               )}
             >
-              {fmtCredit(report.failedCredits)}
+              {fmtCredit(report.projectedShortfallCredits)}
             </p>
             <p className="text-[11px] text-text-faint">
-              {report.failedCount} 门 · 未获学分
+              {exceptionItems.length > 0
+                ? `另有 ${exceptionItems.length} 门无成绩/未通过`
+                : report.projectedShortfallCredits === 0
+                  ? '已覆盖 24 学分目标'
+                  : '仍需补选学分'}
             </p>
           </div>
         </div>
 
-        {/* 风险预警：往期已选无成绩 / 挂科 */}
-        {(report.ungradedPastCount > 0 || report.failedCount > 0) && (
-          <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-800 dark:text-amber-300">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <div className="space-y-0.5">
-              {report.ungradedPastCount > 0 && (
-                <p>
-                  发现 <strong>{report.ungradedPastCount}</strong> 门往期已选专业选修课（共{' '}
-                  {fmtCredit(report.ungradedPastCredits)}{' '}
-                  学分）在有效成绩单中查无成绩：可能是<strong>挂科未获学分</strong>
-                  或成绩尚未录入，系统已按 <strong>0 学分</strong> 处理，未计入已获与预计学分。
-                </p>
-              )}
-              {report.failedCount > 0 && (
-                <p>
-                  成绩单中有 <strong>{report.failedCount}</strong> 门专业选修课未通过（原{' '}
-                  {fmtCredit(report.failedCredits)} 学分），获得学分为 0。
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-
         {!report.hasSelectionData && (
-          <div className="mt-4 flex items-start gap-2 rounded-lg border border-border bg-bg/80 px-3.5 py-2.5 text-xs text-text-muted">
+          <div className="mt-4 flex items-start gap-2 rounded-md bg-bg-subtle px-3.5 py-2.5 text-xs text-text-muted">
             <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
             <span>
-              当前为手动上传成绩单，仅包含已出分课程。使用右上角「从教务系统自动导入」可一并抓取教务选课结果，自动区分当前在修课与往期无成绩风险课。
+              当前为手动上传成绩单，仅统计已出分课程；使用右上角「从教务系统自动导入」可自动区分本学期在修与下学期已选课程。
             </span>
           </div>
         )}
+      </section>
+
+      {/* 三种课程卡片：已获学分 | 本学期在修 | 下学期已选 */}
+      <div>
+        <h2 className="mb-3 text-sm font-semibold text-text">
+          专业选修课程卡片
+        </h2>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <CourseGroupCard
+            title="已获学分"
+            subtitle="成绩单已出分 · 正式计入"
+            credits={report.earnedCredits}
+            count={report.earnedCount}
+            emptyText="暂无已获学分的专业选修课"
+            accentVar="var(--cat-tools)"
+            tagStyle={STATUS_STYLE.earned.tagStyle}
+            tagLabel="已修"
+            items={earnedItems}
+          />
+          <CourseGroupCard
+            title="本学期在修"
+            subtitle={`${report.currentAcademicSemester} · 未期末/待出分`}
+            credits={report.inProgressCredits}
+            creditPrefix="+"
+            count={report.inProgressCount}
+            emptyText={
+              report.hasSelectionData
+                ? '本学期暂无待出分的专业选修课'
+                : '自动导入后显示本学期在修课程'
+            }
+            accentVar="var(--cat-kaggle)"
+            tagStyle={STATUS_STYLE.in_progress.tagStyle}
+            tagLabel="在修"
+            items={inProgressItems}
+          />
+          <CourseGroupCard
+            title="下学期已选"
+            subtitle={`${upcomingSemLabel} · 未开课`}
+            credits={report.upcomingCredits}
+            creditPrefix="+"
+            count={report.upcomingCount}
+            emptyText={
+              report.hasSelectionData
+                ? '下学期暂未选专业选修课'
+                : '自动导入后显示下学期选课'
+            }
+            accentVar="var(--cat-recommend)"
+            tagStyle={STATUS_STYLE.upcoming.tagStyle}
+            tagLabel="未修"
+            items={upcomingItems}
+          />
+        </div>
       </div>
 
-      {/* 科目-学分状态明细 */}
-      <Card>
-        <CardHeader className="gap-3 pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+      {/* 往期已选无成绩 / 未通过异常区（仅存在时展示，不计入已获与预计学分） */}
+      {exceptionItems.length > 0 && (
+        <section className="rounded-lg border border-border bg-bg p-5">
+          <div className="flex items-center justify-between gap-2 border-b border-border pb-3">
+            <div className="flex items-center gap-2">
+              <Info
+                className="size-4 shrink-0 text-[var(--cat-course)]"
+                aria-hidden
+              />
               <h2 className="text-sm font-semibold text-text">
-                专业选修科目-学分状态明细
+                已选无成绩 / 未通过（不计学分）
               </h2>
-              <p className="text-xs text-text-muted">
-                按课程代码合并成绩单与选课结果，重修通过自动去重，不重复计分
-              </p>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {filterTabs.map((tab) => (
-                <button
-                  key={tab.key}
-                  type="button"
-                  onClick={() => setFilter(tab.key)}
-                  className={cn(
-                    'rounded-md border px-2.5 py-1 text-xs transition-colors',
-                    filter === tab.key
-                      ? 'border-text bg-text text-bg'
-                      : 'border-border bg-bg text-text-muted hover:bg-bg-hover',
-                  )}
-                >
-                  {tab.label}
-                  <span className="ml-1 opacity-75">{tab.count}</span>
-                </button>
-              ))}
-            </div>
+            <span className="text-xs text-text-faint">
+              共 {exceptionItems.length} 门
+            </span>
           </div>
-        </CardHeader>
-        <CardContent className="pt-0">
-          {filtered.length === 0 ? (
-            <p className="py-6 text-center text-sm text-text-faint">
-              当前筛选条件下暂无专业选修课程
-            </p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {filtered.map((item) => {
-                const meta = STATUS_META[item.status]
-                return (
-                  <li
-                    key={item.key}
-                    className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-medium text-text">
-                          {item.displayName}
+          <ul className="divide-y divide-border/70">
+            {exceptionItems.map((item) => {
+              const st = STATUS_STYLE[item.status]
+              return (
+                <li
+                  key={item.key}
+                  className="flex flex-col gap-1 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium text-text">
+                        {item.displayName}
+                      </span>
+                      {item.code && (
+                        <span className="font-mono text-xs text-text-faint">
+                          {item.code}
                         </span>
-                        {item.code && (
-                          <span className="font-mono text-xs text-text-faint">
-                            [{item.code}]
-                          </span>
-                        )}
-                        <Badge variant="outline" className={meta.badgeClass}>
-                          {meta.label}
-                        </Badge>
-                        {item.isCrossDisciplinary ? (
-                          <Badge
-                            variant="outline"
-                            className="border-purple-500/40 bg-purple-500/10 text-[11px] text-purple-700 dark:text-purple-300"
-                          >
-                            外学院学科交叉（参考）
-                            {item.offeringDept ? ` · ${item.offeringDept}` : ''}
-                          </Badge>
-                        ) : item.inPlan ? (
-                          <Badge
-                            variant="outline"
-                            className="border-border text-[11px] text-text-muted"
-                          >
-                            进程表内
-                            {item.recommendedTerm
-                              ? ` · ${item.recommendedTerm}`
-                              : ''}
-                          </Badge>
-                        ) : item.isCsOwnCourse ? (
-                          <Badge
-                            variant="outline"
-                            className="border-border text-[11px] text-text-muted"
-                          >
-                            计算机学院课程（不计入学科交叉 4 学分）
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="border-purple-500/40 bg-purple-500/10 text-[11px] text-purple-700 dark:text-purple-300"
-                          >
-                            进程表外（请核对是否外学院学科交叉）
-                          </Badge>
-                        )}
-                        {item.crossDept && (
-                          <Badge
-                            variant="outline"
-                            className="border-purple-500/40 bg-purple-500/10 text-[11px] text-purple-700 dark:text-purple-300"
-                          >
-                            外年级/专业选课
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-faint">
-                        {item.semester && <span>{item.semester}</span>}
-                        {item.category && (
-                          <>
-                            <span aria-hidden>·</span>
-                            <span>{item.category}</span>
-                          </>
-                        )}
-                        {item.grade && (
-                          <>
-                            <span aria-hidden>·</span>
-                            <span>成绩：{item.grade}</span>
-                          </>
-                        )}
-                        {item.statusNote && (
-                          <>
-                            <span aria-hidden>·</span>
-                            <span
-                              className={cn(
-                                item.status === 'ungraded_past' &&
-                                  'text-amber-700 dark:text-amber-400',
-                                item.status === 'failed' &&
-                                  'text-red-600 dark:text-red-400',
-                              )}
-                            >
-                              {item.statusNote}
-                            </span>
-                          </>
-                        )}
-                      </div>
+                      )}
+                      <span
+                        className="rounded px-1.5 py-0.5 text-[11px] font-medium"
+                        style={st.tagStyle}
+                      >
+                        {st.label}
+                      </span>
                     </div>
+                    <p className="mt-0.5 text-xs text-text-faint">
+                      {buildMetaLine(item)}
+                      {item.statusNote ? ` · ${item.statusNote}` : ''}
+                    </p>
+                  </div>
+                  <span
+                    className={cn(
+                      'shrink-0 text-xs font-medium tabular-nums',
+                      st.creditColor,
+                    )}
+                  >
+                    0 / {fmtCredit(item.credit)} 学分
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
+      )}
 
-                    <div className="shrink-0 text-left sm:text-right">
-                      {item.status === 'earned' && (
-                        <p
-                          className={cn(
-                            'text-sm font-semibold tabular-nums',
-                            meta.creditClass,
-                          )}
-                        >
-                          +{fmtCredit(item.earnedCredit)} 学分
-                        </p>
-                      )}
-                      {item.status === 'in_progress' && (
-                        <p
-                          className={cn(
-                            'text-sm font-semibold tabular-nums',
-                            meta.creditClass,
-                          )}
-                        >
-                          预计 +{fmtCredit(item.credit)} 学分
-                        </p>
-                      )}
-                      {(item.status === 'ungraded_past' ||
-                        item.status === 'failed') && (
-                        <p
-                          className={cn(
-                            'text-sm font-semibold tabular-nums',
-                            meta.creditClass,
-                          )}
-                        >
-                          0 / {fmtCredit(item.credit)} 学分
-                        </p>
-                      )}
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* 自查核对清单（含专业内 ≥20 & 学科交叉 ≥4 且 ≥2 门人工核对提示） */}
-      <section className="rounded-xl border border-border p-5">
+      {/* 核对清单 + 附件3下载（对齐 RequirementChecklist 风格） */}
+      <section className="rounded-lg border border-border bg-bg p-5">
         <h2 className="mb-3 text-sm font-semibold text-text">
           2024 / 2025 级计科专业选修核对清单
         </h2>
         <ul className="space-y-2.5 text-sm">
-          <li className="flex items-center justify-between gap-3">
+          <li className="flex flex-wrap items-center justify-between gap-3">
             <span className="flex items-center gap-2">
               {report.passed ? (
                 <CheckCircle2
-                  className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+                  className="size-4 shrink-0 text-[var(--cat-tools)]"
                   aria-hidden
                 />
               ) : report.projectedPassed ? (
                 <Clock
-                  className="size-4 shrink-0 text-sky-600 dark:text-sky-400"
+                  className="size-4 shrink-0 text-[var(--cat-kaggle)]"
                   aria-hidden
                 />
               ) : (
                 <XCircle
-                  className="size-4 shrink-0 text-red-600 dark:text-red-400"
+                  className="size-4 shrink-0 text-[var(--cat-research)]"
                   aria-hidden
                 />
               )}
               <span className="text-text">
-                专业选修课程总学分 ≥ {report.requiredTotalCredits} 学分
+                专业选修课程总学分 ≥ {req} 学分
               </span>
             </span>
-            <span
-              className={cn(
-                'shrink-0 text-xs tabular-nums',
-                report.passed
-                  ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-text-muted',
-              )}
-            >
+            <span className="shrink-0 text-xs tabular-nums text-text-muted">
               已获 {fmtCredit(report.earnedCredits)}
-              {report.inProgressCredits > 0
-                ? ` / 含在修 ${fmtCredit(report.projectedCredits)}`
+              {report.projectedCredits > report.earnedCredits
+                ? ` · 含在修/已选 ${fmtCredit(report.projectedCredits)}`
                 : ''}{' '}
               学分
             </span>
           </li>
 
-          <li className="flex items-center justify-between gap-3">
+          <li className="space-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <span className="flex items-center gap-2">
+                {report.mandatoryPassed ? (
+                  <CheckCircle2
+                    className="size-4 shrink-0 text-[var(--cat-tools)]"
+                    aria-hidden
+                  />
+                ) : report.mandatoryProjectedPassed ? (
+                  <Clock
+                    className="size-4 shrink-0 text-[var(--cat-kaggle)]"
+                    aria-hidden
+                  />
+                ) : (
+                  <XCircle
+                    className="size-4 shrink-0 text-[var(--cat-research)]"
+                    aria-hidden
+                  />
+                )}
+                <span className="text-text">
+                  专业选修中的必选课（进程表标 * 共 {report.mandatoryTotalCount}{' '}
+                  门 · {fmtCredit(report.mandatoryTotalCredits)} 学分）
+                </span>
+              </span>
+              <span className="shrink-0 text-xs tabular-nums text-text-muted">
+                已修 {report.mandatoryEarnedCount}/{report.mandatoryTotalCount}{' '}
+                门
+                {report.mandatoryInProgressCount > 0
+                  ? ` · 这学期待考 ${report.mandatoryInProgressCount} 门`
+                  : ''}
+                {report.mandatoryUpcomingCount > 0
+                  ? ` · 下学期已选 ${report.mandatoryUpcomingCount} 门`
+                  : ''}
+              </span>
+            </div>
+            {report.mandatoryMissingCourses.length > 0 && (
+              <p className="pl-6 text-xs text-[var(--cat-research)]">
+                未修必选课：
+                {report.mandatoryMissingCourses
+                  .map((c) => `${c.name}（${fmtCredit(c.credit)}学分）`)
+                  .join('、')}
+              </p>
+            )}
+          </li>
+
+          <li className="flex flex-wrap items-center justify-between gap-3">
             <span className="flex items-center gap-2">
-              <Info
-                className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
-                aria-hidden
-              />
+              <Info className="size-4 shrink-0 text-text-faint" aria-hidden />
               <span className="text-text">
                 其中：专业内选修课不低于 {report.requiredInMajorMinCredits} 学分
               </span>
@@ -496,43 +631,34 @@ export function MajorElectiveSection({
             <span className="flex items-center gap-2">
               {report.crossPassed ? (
                 <CheckCircle2
-                  className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-                  aria-hidden
-                />
-              ) : report.crossProjectedPassed ? (
-                <Clock
-                  className="size-4 shrink-0 text-sky-600 dark:text-sky-400"
+                  className="size-4 shrink-0 text-[var(--cat-tools)]"
                   aria-hidden
                 />
               ) : (
-                <Info
-                  className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
-                  aria-hidden
-                />
+                <Info className="size-4 shrink-0 text-text-faint" aria-hidden />
               )}
               <span className="text-text">
-                其中：外学院学科交叉课程不低于 {report.requiredCrossMinCredits}{' '}
-                学分（且不少于 {report.requiredCrossMinCourses}{' '}
-                门，不含计算机学院课程）
+                其中：外学院学科交叉课 ≥ {report.requiredCrossMinCredits}{' '}
+                学分且 ≥ {report.requiredCrossMinCourses} 门（不含计算机学院课程）
               </span>
             </span>
             <span className="shrink-0 text-xs tabular-nums text-text-muted">
-              参考识别：已获 {fmtCredit(report.crossEarnedCredits)} 学分（
+              参考识别 {fmtCredit(report.crossEarnedCredits)} 学分（
               {report.crossEarnedCount} 门）
-              {report.crossInProgressCredits > 0
-                ? ` / 含在修 ${fmtCredit(report.crossProjectedCredits)} 学分（${report.crossProjectedCount} 门）`
+              {report.crossProjectedCredits > report.crossEarnedCredits
+                ? ` · 含在修/已选 ${fmtCredit(report.crossProjectedCredits)} 学分（${report.crossProjectedCount} 门）`
                 : ''}
             </span>
           </li>
         </ul>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-bg-subtle px-3.5 py-2.5">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-bg-subtle px-3.5 py-2.5">
           <div className="space-y-0.5">
             <p className="text-xs font-medium text-text">
               附件3：学科交叉课（跨专业选修课）课表（大三第一学期 · 供参考）
             </p>
             <p className="text-[11px] text-text-faint">
-              包含全校各学院开设的学科交叉课；计科专业须选非计算机学院课程，在教务「选课(外年级/专业)」选课。
+              计科专业须选非计算机学院课程，在教务「选课(外年级/专业)」选课。
             </p>
           </div>
           <a
@@ -558,9 +684,9 @@ export function MajorElectiveSection({
         </div>
       </section>
 
-      {/* 可折叠：2024/2025 计科专业内选修指导性教学进程表对照（20 门） */}
-      <details className="group rounded-xl border border-border">
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 text-sm font-semibold text-text hover:bg-bg-subtle">
+      {/* 可折叠：2024/2025 计科专业内选修进程表对照（20 门） */}
+      <details className="group rounded-lg border border-border bg-bg">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3.5 text-sm font-medium text-text hover:bg-bg-subtle">
           <span className="flex items-center gap-2">
             <BookOpen className="size-4 text-text-muted" aria-hidden />
             <span>
@@ -585,14 +711,25 @@ export function MajorElectiveSection({
                   <th className="py-2 font-medium">修读状态</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/60">
+              <tbody className="divide-y divide-border/70">
                 {report.planCourses.map((p) => (
-                  <tr key={p.code}>
+                  <tr key={p.code} className="hover:bg-bg-subtle/50">
                     <td className="py-2 pr-3 font-mono text-text-faint">
                       {p.code}
                     </td>
                     <td className="py-2 pr-3 font-medium text-text">
-                      {p.name}
+                      <span>{p.name}</span>
+                      {p.mandatory && (
+                        <span
+                          className="ml-1.5 inline-flex items-center rounded px-1 py-0.5 text-[10px] font-medium"
+                          style={{
+                            background: 'var(--tag-course-bg)',
+                            color: 'var(--cat-course)',
+                          }}
+                        >
+                          必选
+                        </span>
+                      )}
                     </td>
                     <td className="py-2 pr-3 tabular-nums text-text-muted">
                       {fmtCredit(p.credit)}
@@ -604,13 +741,13 @@ export function MajorElectiveSection({
                       {p.status === 'not_taken' ? (
                         <span className="text-text-faint">未修</span>
                       ) : (
-                        <Badge
-                          variant="outline"
-                          className={STATUS_META[p.status].badgeClass}
+                        <span
+                          className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium"
+                          style={STATUS_STYLE[p.status].tagStyle}
                         >
-                          {STATUS_META[p.status].label}
+                          {STATUS_STYLE[p.status].label}
                           {p.grade ? ` · ${p.grade}` : ''}
-                        </Badge>
+                        </span>
                       )}
                     </td>
                   </tr>

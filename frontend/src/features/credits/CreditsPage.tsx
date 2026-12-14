@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FileText, RotateCcw } from 'lucide-react'
 import { toast } from 'sonner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/cn'
 import { AutoImportButton } from './components/AutoImportButton'
@@ -187,22 +186,30 @@ export function CreditsPage() {
       ) : (
         <div className="flex flex-col gap-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-text-muted">
-              <FileText className="size-4 shrink-0" aria-hidden />
-              <span className="truncate">{fileName}</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-text-muted">
+              <FileText className="size-4 shrink-0 text-text-faint" aria-hidden />
+              <span className="truncate text-sm text-text">{fileName}</span>
               {meta?.major && (
-                <Badge variant="outline" className="text-xs font-normal">
-                  {meta.major}
-                  {meta.className ? ` · ${meta.className}` : ''}
-                </Badge>
+                <>
+                  <span className="text-text-faint" aria-hidden>
+                    ·
+                  </span>
+                  <span>
+                    {meta.major}
+                    {meta.className ? ` ${meta.className}` : ''}
+                  </span>
+                </>
               )}
               {majorReport?.hasSelectionData && (
-                <Badge
-                  variant="outline"
-                  className="border-sky-500/40 bg-sky-500/10 text-xs font-normal text-sky-700 dark:text-sky-400"
+                <span
+                  className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium"
+                  style={{
+                    background: 'var(--tag-kaggle-bg)',
+                    color: 'var(--cat-kaggle)',
+                  }}
                 >
                   已同步选课结果
-                </Badge>
+                </span>
               )}
             </div>
             <Button
@@ -219,11 +226,11 @@ export function CreditsPage() {
             </Button>
           </div>
 
-          {/* 双视图切换：通识选修 A–E | 2024/2025 计科专业选修自查 */}
+          {/* Notion 风格底部细线视图切换 */}
           <div
             role="tablist"
             aria-label="学分自查视图"
-            className="grid grid-cols-1 gap-2 rounded-xl border border-border bg-bg-subtle p-1.5 sm:grid-cols-2"
+            className="flex items-center gap-6 border-b border-border"
           >
             <button
               type="button"
@@ -231,26 +238,31 @@ export function CreditsPage() {
               aria-selected={activeView === 'gened'}
               onClick={() => setActiveView('gened')}
               className={cn(
-                'flex items-center justify-between gap-2 rounded-lg px-4 py-2.5 text-left text-sm font-medium transition-colors',
+                '-mb-px inline-flex items-center gap-2 border-b-2 pb-2.5 text-sm transition-colors focus-visible:outline-none',
                 activeView === 'gened'
-                  ? 'bg-bg text-text shadow-sm'
-                  : 'text-text-muted hover:text-text',
+                  ? 'border-text font-medium text-text'
+                  : 'border-transparent text-text-muted hover:text-text',
               )}
             >
-              <span>通识选修 A–E 自查</span>
-              <Badge
-                variant="outline"
-                className={cn(
-                  'tabular-nums',
+              <span>通识选修 A–E</span>
+              <span
+                className="rounded px-1.5 py-0.5 text-[11px] font-medium tabular-nums"
+                style={
                   report!.passed
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                    : 'border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-400',
-                )}
+                    ? {
+                        background: 'var(--tag-tools-bg)',
+                        color: 'var(--cat-tools)',
+                      }
+                    : {
+                        background: 'var(--tag-research-bg)',
+                        color: 'var(--cat-research)',
+                      }
+                }
               >
                 {report!.passed
                   ? '达标'
                   : `${report!.failedReasons.length} 项未达标`}
-              </Badge>
+              </span>
             </button>
 
             <button
@@ -259,30 +271,38 @@ export function CreditsPage() {
               aria-selected={activeView === 'major'}
               onClick={() => setActiveView('major')}
               className={cn(
-                'flex items-center justify-between gap-2 rounded-lg px-4 py-2.5 text-left text-sm font-medium transition-colors',
+                '-mb-px inline-flex items-center gap-2 border-b-2 pb-2.5 text-sm transition-colors focus-visible:outline-none',
                 activeView === 'major'
-                  ? 'bg-bg text-text shadow-sm'
-                  : 'text-text-muted hover:text-text',
+                  ? 'border-text font-medium text-text'
+                  : 'border-transparent text-text-muted hover:text-text',
               )}
             >
-              <span>2024 / 2025 计科专业选修自查</span>
-              <Badge
-                variant="outline"
-                className={cn(
-                  'tabular-nums',
+              <span>2024 / 2025 计科专业选修</span>
+              <span
+                className="rounded px-1.5 py-0.5 text-[11px] font-medium tabular-nums"
+                style={
                   majorReport!.passed
-                    ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                    ? {
+                        background: 'var(--tag-tools-bg)',
+                        color: 'var(--cat-tools)',
+                      }
                     : majorReport!.projectedPassed
-                      ? 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-400'
-                      : 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400',
-                )}
+                      ? {
+                          background: 'var(--tag-kaggle-bg)',
+                          color: 'var(--cat-kaggle)',
+                        }
+                      : {
+                          background: 'var(--tag-course-bg)',
+                          color: 'var(--cat-course)',
+                        }
+                }
               >
                 {fmtCredit(majorReport!.earnedCredits)}
-                {majorReport!.inProgressCredits > 0
-                  ? `+${fmtCredit(majorReport!.inProgressCredits)}`
+                {majorReport!.inProgressCredits + majorReport!.upcomingCredits > 0
+                  ? `+${fmtCredit(majorReport!.inProgressCredits + majorReport!.upcomingCredits)}`
                   : ''}
                 /{majorReport!.requiredTotalCredits}
-              </Badge>
+              </span>
             </button>
           </div>
 

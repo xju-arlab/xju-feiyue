@@ -51,16 +51,16 @@ export const ADVISORY_NOTES: string[] = [
   '需在学校开设的通识选修课轮次中选课（本工具无法从成绩单核验）。',
 ]
 
-/** 2024 / 2025 级计算机科学与技术专业指导性教学进程表 —— 专业内选修课程清单（20 门）。 */
+/** 2024 / 2025 级计算机科学与技术专业指导性教学进程表 —— 专业内选修课程清单（20 门，其中前 8 门带 * 为必选）。 */
 export const CS_2024_2025_PLAN_ELECTIVES: readonly PlanElectiveCourse[] = [
-  { code: '122000194', name: '信息学科导论（计科）', credit: 0.5, recommendedTerm: '1-1', season: '秋季' },
-  { code: '100446', name: '电路与电子学', credit: 2, recommendedTerm: '1-2', season: '春季' },
-  { code: '122000147', name: '电路与电子学实验', credit: 0.5, recommendedTerm: '1-2', season: '春季' },
-  { code: '100195', name: '数字电路', credit: 3, recommendedTerm: '2-1', season: '秋季' },
-  { code: '122000043', name: '数字电路实验', credit: 1, recommendedTerm: '2-1', season: '秋季' },
-  { code: '100546', name: '算法设计与分析', credit: 2, recommendedTerm: '2-2', season: '春季' },
-  { code: '122000148', name: '面向对象程序设计', credit: 3, recommendedTerm: '2-2', season: '春季' },
-  { code: '122000064', name: '智能手机应用开发（专创）', credit: 2, recommendedTerm: '3-1', season: '秋季' },
+  { code: '122000194', name: '信息学科导论（计科）', credit: 0.5, recommendedTerm: '1-1', season: '秋季', mandatory: true },
+  { code: '100446', name: '电路与电子学', credit: 2, recommendedTerm: '1-2', season: '春季', mandatory: true },
+  { code: '122000147', name: '电路与电子学实验', credit: 0.5, recommendedTerm: '1-2', season: '春季', mandatory: true },
+  { code: '100195', name: '数字电路', credit: 3, recommendedTerm: '2-1', season: '秋季', mandatory: true },
+  { code: '122000043', name: '数字电路实验', credit: 1, recommendedTerm: '2-1', season: '秋季', mandatory: true },
+  { code: '100546', name: '算法设计与分析', credit: 2, recommendedTerm: '2-2', season: '春季', mandatory: true },
+  { code: '122000148', name: '面向对象程序设计', credit: 3, recommendedTerm: '2-2', season: '春季', mandatory: true },
+  { code: '122000064', name: '智能手机应用开发（专创）', credit: 2, recommendedTerm: '3-1', season: '秋季', mandatory: true },
   { code: '122000003', name: 'Python语言程序设计', credit: 2, recommendedTerm: '3-1', season: '秋季' },
   { code: '122000124', name: '计算机图形学', credit: 2, recommendedTerm: '3-1', season: '秋季' },
   { code: '122000001', name: 'Linux系统管理与编程环境', credit: 2, recommendedTerm: '3-1', season: '秋季' },
@@ -90,6 +90,6 @@ export const CS_2024_2025_ELECTIVE_RULE = {
   advisoryNotes: [
     '培养方案要求：专业选修课程应修满 24 学分，其中专业内选修课不低于 20 学分，学科交叉课程不低于 4 学分（且不少于 2 门）。',
     '外学院学科交叉 4 学分（≥2 门）不得计入计算机科学与技术学院开设的课程（如 122 开头的本院课），必须选修其他学院课程；内置学科交叉课表为大三第一学期参考版本，其他学期所选跨院课请结合下方明细手动核对。',
-    '若某门课在往期选课结果中显示「选中」但有效成绩单中查无成绩，极可能是挂科未获学分（或教师尚未录分），系统标为「往期已选无成绩」且不计入已获学分与预计学分，请务必回教务核实。',
+    '若某门课在往期选课结果中显示「选中」但有效成绩单中查无成绩，可能是未通过或成绩尚未录入，系统标为「已选无成绩」且不计入已获学分与预计学分，请回教务核实。',
   ],
 } as const

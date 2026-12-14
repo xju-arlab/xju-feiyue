@@ -199,13 +199,21 @@ function finalizeCourse(acc: RecordAcc, semester: string): ParsedCourse | null {
   const moduleLetter =
     (course.match(MODULE_RE) ?? acc.raw.join('').match(MODULE_RE))?.[1] ?? null
   const credit = firstNumber((acc.cols['学分'] ?? []).join(' ')) ?? 0
+  let hours = firstNumber((acc.cols['总学时'] ?? []).join(' ')) ?? 0
   const earned = firstNumber((acc.cols['获得学分'] ?? []).join(' ')) ?? 0
-  const category = (acc.cols['类别'] ?? []).join('').replace(/\s+/g, '').trim()
+  let category = (acc.cols['类别'] ?? []).join('').replace(/\s+/g, '').trim()
+  // 真实成绩单中「总学时」数字偶有落入「类别」列前缘（如 `32专业-24/选修课-24`），拆回 hours。
+  const glued = category.match(/^(\d+(?:\.\d+)?)([^\d.].*)$/)
+  if (glued) {
+    if (!hours) hours = Number(glued[1])
+    category = glued[2]!.trim()
+  }
   return {
     code,
     course,
     displayName: moduleLetter ? cleanCourseName(course) : stripCourseCode(course),
     credit,
+    ...(hours > 0 ? { hours } : {}),
     earnedCredit: earned,
     grade: (acc.cols['成绩'] ?? []).join('').trim(),
     category,
@@ -215,7 +223,7 @@ function finalizeCourse(acc: RecordAcc, semester: string): ParsedCourse | null {
   }
 }
 
-/** 从成绩单第 1 页提取专业、班级、年级与学院信息。 */
+/** 从成绩单第 1 页提取专业、班级、年级与学院信息（不含学号/姓名等隐私字段）。 */
 export function extractTranscriptMeta(pages: RawTextItem[][]): TranscriptMeta {
   const meta: TranscriptMeta = {
     major: '',
@@ -229,11 +237,11 @@ export function extractTranscriptMeta(pages: RawTextItem[][]): TranscriptMeta {
   for (const line of lines) {
     const text = line.map((i) => i.str).join('').trim()
     if (isHeaderLine(text)) break
-    const dept = text.match(/院\(系\)\/部[:：]\s*([^\s]+)/)
+    const dept = text.match(/院\(系\)\/部[:：]\s*(.+?)(?=\s|专业[:：]|培养层次|行政班级|学号|姓名|打印时间|$)/)
     if (dept && !meta.department) meta.department = dept[1]!.trim()
-    const major = text.match(/专业[:：]\s*([^\s培养层次行政班级]+)/)
+    const major = text.match(/专业[:：]\s*(.+?)(?=\s|培养层次|行政班级|学号|姓名|打印时间|$)/)
     if (major && !meta.major) meta.major = major[1]!.trim()
-    const cls = text.match(/行政班级[:：]\s*([^\s]+)/)
+    const cls = text.match(/行政班级[:：]\s*(.+?)(?=\s|学号|姓名|打印时间|培养层次|$)/)
     if (cls && !meta.className) {
       meta.className = cls[1]!.trim()
       const ym = meta.className.match(/(20\d{2})|(?:\D|^)(\d{2})[-－]/)

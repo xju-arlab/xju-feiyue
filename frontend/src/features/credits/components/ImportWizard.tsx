@@ -165,7 +165,7 @@ export function ImportWizard({
                 点页面<strong className="text-text">右下角</strong>的绿色按钮
                 <span className="mx-1 inline-flex items-center gap-1 rounded-md border border-emerald-600/40 bg-emerald-500/10 px-2 py-0.5 align-middle text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                   <Download className="size-3" aria-hidden />
-                  导入飞跃 · 成绩单
+                  导入飞跃
                 </span>
                 ；
               </li>
