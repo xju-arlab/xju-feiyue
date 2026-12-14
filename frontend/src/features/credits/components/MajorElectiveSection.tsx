@@ -62,20 +62,12 @@ const STATUS_STYLE: Record<
 
 function buildMetaLine(item: CourseCreditItem): string {
   const parts: string[] = []
-  if (item.semester) parts.push(item.semester)
   if (item.hours && item.hours > 0) {
     parts.push(`${fmtCredit(item.hours)} 学时`)
   }
   if (item.category) parts.push(item.category)
   if (item.grade) parts.push(`成绩 ${item.grade}`)
-  if (item.inPlan && item.recommendedTerm) {
-    parts.push(`进程表 ${item.recommendedTerm}`)
-  } else if (item.offeringDept) {
-    parts.push(item.offeringDept)
-  } else if (item.isCsOwnCourse && !item.inPlan) {
-    parts.push('计算机学院课程')
-  }
-  if (item.crossDept) parts.push('外年级/专业选课')
+  if (!item.grade && item.offeringDept) parts.push(item.offeringDept)
   return parts.join(' · ')
 }
 
@@ -119,7 +111,7 @@ function CourseGroupCard({
         </div>
         <div className="flex items-baseline justify-between gap-2">
           <span
-            className="text-2xl font-semibold tabular-nums"
+            className="shrink-0 whitespace-nowrap text-2xl font-semibold tabular-nums"
             style={{ color: count > 0 ? accentVar : 'var(--color-text-faint)' }}
           >
             {count > 0 && creditPrefix ? creditPrefix : ''}
@@ -128,10 +120,8 @@ function CourseGroupCard({
               学分
             </span>
           </span>
-          <span className="truncate text-[11px] text-text-faint">
-            {subtitle}
-          </span>
         </div>
+        <p className="truncate text-[11px] text-text-faint">{subtitle}</p>
       </CardHeader>
 
       <CardContent className="flex-1 pt-3">
@@ -141,53 +131,57 @@ function CourseGroupCard({
           </p>
         ) : (
           <ul className="divide-y divide-border/70">
-            {items.map((item) => (
-              <li key={item.key} className="py-2.5 first:pt-0 last:pb-0">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-sm font-medium text-text">
-                        {item.displayName}
-                      </span>
-                      {item.isMandatoryElective && (
-                        <span
-                          className="rounded px-1 py-0.5 text-[10px] font-medium"
-                          style={{
-                            background: 'var(--tag-course-bg)',
-                            color: 'var(--cat-course)',
-                          }}
-                        >
-                          必选
+            {items.map((item) => {
+              const metaLine = buildMetaLine(item)
+              return (
+                <li key={item.key} className="py-2.5 first:pt-0 last:pb-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="break-words text-sm font-medium text-text">
+                          {item.displayName}
                         </span>
-                      )}
-                      {item.isCrossDisciplinary && (
-                        <span
-                          className="rounded px-1 py-0.5 text-[10px] font-medium"
-                          style={{
-                            background: 'var(--tag-recommend-bg)',
-                            color: 'var(--cat-recommend)',
-                          }}
-                        >
-                          外学院交叉
-                        </span>
+                        {item.isMandatoryElective && (
+                          <span
+                            className="rounded px-1 py-0.5 text-[10px] font-medium"
+                            style={{
+                              background: 'var(--tag-course-bg)',
+                              color: 'var(--cat-course)',
+                            }}
+                          >
+                            必选
+                          </span>
+                        )}
+                        {item.isCrossDisciplinary && (
+                          <span
+                            className="rounded px-1 py-0.5 text-[10px] font-medium"
+                            style={{
+                              background: 'var(--tag-recommend-bg)',
+                              color: 'var(--cat-recommend)',
+                            }}
+                          >
+                            外学院交叉
+                          </span>
+                        )}
+                      </div>
+                      {metaLine && (
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-text-faint">
+                          {metaLine}
+                        </p>
                       )}
                     </div>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-text-faint">
-                      {item.code ? `${item.code} · ` : ''}
-                      {buildMetaLine(item)}
-                    </p>
+                    <span
+                      className="shrink-0 whitespace-nowrap text-xs font-medium tabular-nums"
+                      style={{ color: accentVar }}
+                    >
+                      {item.status === 'earned'
+                        ? `${fmtCredit(item.earnedCredit)} 学分`
+                        : `+${fmtCredit(item.credit)} 学分`}
+                    </span>
                   </div>
-                  <span
-                    className="shrink-0 text-xs font-medium tabular-nums"
-                    style={{ color: accentVar }}
-                  >
-                    {item.status === 'earned'
-                      ? `${fmtCredit(item.earnedCredit)} 学分`
-                      : `+${fmtCredit(item.credit)} 学分`}
-                  </span>
-                </div>
-              </li>
-            ))}
+                </li>
+              )
+            })}
           </ul>
         )}
       </CardContent>
@@ -220,8 +214,9 @@ export function MajorElectiveSection({
   const upcomingPct = (report.upcomingCredits / totalSpan) * 100
   const missingPct = (report.projectedShortfallCredits / totalSpan) * 100
 
-  const upcomingSemLabel =
-    upcomingItems[0]?.semester || report.currentSemester || '选课阶段 · 未开课'
+  const upcomingSemLabel = upcomingItems[0]?.semester
+    ? `${upcomingItems[0].semester} · 选课阶段未开课`
+    : '选课阶段 · 尚未开课'
 
   return (
     <div className="flex flex-col gap-6">
@@ -456,7 +451,7 @@ export function MajorElectiveSection({
           />
           <CourseGroupCard
             title="下学期已选"
-            subtitle={`${upcomingSemLabel} · 未开课`}
+            subtitle={upcomingSemLabel}
             credits={report.upcomingCredits}
             creditPrefix="+"
             count={report.upcomingCount}

@@ -4,6 +4,8 @@
  * 同源 topdf/下载成绩单 PDF → no-cors POST 一并回传飞跃中转端点 → 切回飞跃学分统计页自动解析。
  * 全程用你已登录的教务会话，不碰密码。
  *
+ * v1.7.2：强化教务 HTML 编码检测（不盲信响应头 charset，直接对比 UTF-8 与 GB18030/GBK 内容特征），
+ *         彻底杜绝响应头写错 charset 导致的中文乱码与学期识别失败。
  * v1.7.1：教务选课结果 HTML 改用 ArrayBuffer + GBK/GB18030 自动解码，彻底修复中文乱码与当前学期识别；
  *         悬浮按钮文案精简为「导入飞跃」。
  * v1.7.0：融合用户脚本 v1.6.2 的 PDF 下载重试校验(fetchPdfRetry，防 topdf 异步未落盘)；
@@ -167,16 +169,18 @@
   }
 
   function decodeHtmlResponse(r) {
-    var ct = (r.headers && r.headers.get('content-type')) || ''
     return r.arrayBuffer().then(function (buf) {
-      var m = ct.match(/charset=([^\s;]+)/i)
-      if (m) {
-        try { return new TextDecoder(m[1].trim()).decode(buf) } catch (e) {}
-      }
       var utf8 = new TextDecoder('utf-8').decode(buf)
-      if (utf8.indexOf('\ufffd') >= 0 || /charset\s*=\s*["']?\s*gb/i.test(utf8)) {
-        try { return new TextDecoder('gb18030').decode(buf) } catch (e) {}
-        try { return new TextDecoder('gbk').decode(buf) } catch (e) {}
+      var gbk = ''
+      try { gbk = new TextDecoder('gb18030').decode(buf) } catch (e) {
+        try { gbk = new TextDecoder('gbk').decode(buf) } catch (e2) {}
+      }
+      if (gbk) {
+        var utfHas = /学年学期|选课|课程/.test(utf8)
+        var gbkHas = /学年学期|选课|课程/.test(gbk)
+        if ((!utfHas && gbkHas) || (utf8.indexOf('\ufffd') >= 0 && gbk.indexOf('\ufffd') < 0)) {
+          return gbk
+        }
       }
       return utf8
     })

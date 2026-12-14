@@ -312,9 +312,23 @@ export function reconcileCourseStatuses(
 
     if (latestSel) {
       const selMod = latestSel.course.match(MODULE_RE)?.[1]?.toUpperCase() ?? null
-      const selDisplay = selMod
+      const rawDisplay = selMod
         ? cleanCourseName(latestSel.course)
         : latestSel.name || stripCourseCode(latestSel.course)
+      // 若旧版脚本传回含乱码()的课名/类别，用已知进程表或交叉课表规范名兜底。
+      const selDisplay =
+        rawDisplay.includes('\ufffd') && (plan?.name || crossRef?.name)
+          ? (plan?.name ?? crossRef!.name)
+          : rawDisplay
+      const cleanSelCategory = latestSel.category.includes('\ufffd')
+        ? plan
+          ? '专业-24/选修课-24'
+          : crossRef
+            ? '专业-24/学科交叉课'
+            : ''
+        : latestSel.category
+          .replace(/^(?:理论课|实验课|实践课)\s+/, '')
+          .trim()
 
       const selSem = latestSel.semester || fallbackSem
       const semCmp = parseSemesterKey(selSem)
@@ -336,7 +350,7 @@ export function reconcileCourseStatuses(
             ? `此前未通过（${prevFail.grade || '0 学分'}），下学期已选重修`
             : '下学期已选，尚未开课',
           grade: '',
-          category: latestSel.category,
+          category: cleanSelCategory,
           semester: selSem,
           inPlan: Boolean(plan),
           recommendedTerm: plan?.recommendedTerm,
@@ -364,7 +378,7 @@ export function reconcileCourseStatuses(
             ? `此前未通过（${prevFail.grade || '0 学分'}），本学期重修在修`
             : '本学期在修，待期末/待出分',
           grade: '',
-          category: latestSel.category,
+          category: cleanSelCategory,
           semester: selSem,
           inPlan: Boolean(plan),
           recommendedTerm: plan?.recommendedTerm,

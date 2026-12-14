@@ -208,6 +208,8 @@ function finalizeCourse(acc: RecordAcc, semester: string): ParsedCourse | null {
     if (!hours) hours = Number(glued[1])
     category = glued[2]!.trim()
   }
+  // 下一行多行类别的首行偶有略高于课程代码 y 导致粘到本行末尾（如 `专业-24/选修课-24专业-24/学科基础课`），截保留首个类别。
+  category = category.replace(/(选修课-\d+|核心课-\d+|必修\d+|限选课|任选课|必修课)(?:专业-\d+\/|通识教育\/|公共课\/).+$/, '$1')
   return {
     code,
     course,
