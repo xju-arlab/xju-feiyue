@@ -293,49 +293,50 @@ export function MajorElectiveSection({
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center gap-4 tabular-nums">
+          <div className="shrink-0 tabular-nums">
             {hasPendingCredits ? (
-              <>
-                <div className="flex flex-col items-end gap-1">
-                  <span className="text-[11px] leading-none text-text-muted">
-                    已获得
+              <div className="grid grid-cols-[auto_1px_auto] grid-rows-[auto_auto] items-baseline gap-x-4 gap-y-1">
+                <span className="justify-self-end text-[11px] leading-none text-text-muted">
+                  已获得
+                </span>
+                <span
+                  className="row-span-2 h-full w-px self-stretch bg-border"
+                  aria-hidden
+                />
+                <span className="justify-self-end text-[11px] leading-none text-text-muted">
+                  预计总学分
+                </span>
+                <span className="justify-self-end text-2xl font-semibold leading-none tracking-tight text-[var(--cat-tools)]">
+                  {fmtCredit(report.earnedCredits)}
+                </span>
+                <div className="flex items-baseline justify-self-end gap-1 leading-none">
+                  <span
+                    className={cn(
+                      'text-2xl font-semibold leading-none tracking-tight',
+                      overflowCredits > 0
+                        ? 'text-[var(--cat-course)]'
+                        : 'text-text',
+                    )}
+                  >
+                    {fmtCredit(report.projectedCredits)}
                   </span>
-                  <span className="text-2xl font-semibold leading-none tracking-tight text-[var(--cat-tools)]">
-                    {fmtCredit(report.earnedCredits)}
+                  <span className="text-xs leading-none text-text-faint">
+                    / {req} 学分
                   </span>
                 </div>
-                <span className="h-7 w-px bg-border" aria-hidden />
-                <div className="flex flex-col items-end gap-1">
-                  <span className="text-[11px] leading-none text-text-muted">
-                    预计总学分
-                  </span>
-                  <div className="flex items-baseline gap-1 leading-none">
-                    <span
-                      className={cn(
-                        'text-2xl font-semibold tracking-tight',
-                        overflowCredits > 0
-                          ? 'text-[var(--cat-course)]'
-                          : 'text-text',
-                      )}
-                    >
-                      {fmtCredit(report.projectedCredits)}
-                    </span>
-                    <span className="text-xs text-text-faint">
-                      / {req} 学分
-                    </span>
-                  </div>
-                </div>
-              </>
+              </div>
             ) : (
               <div className="flex flex-col items-end gap-1">
                 <span className="text-[11px] leading-none text-text-muted">
                   已获得
                 </span>
                 <div className="flex items-baseline gap-1 leading-none">
-                  <span className="text-2xl font-semibold tracking-tight text-[var(--cat-tools)]">
+                  <span className="text-2xl font-semibold leading-none tracking-tight text-[var(--cat-tools)]">
                     {fmtCredit(report.earnedCredits)}
                   </span>
-                  <span className="text-xs text-text-faint">/ {req} 学分</span>
+                  <span className="text-xs leading-none text-text-faint">
+                    / {req} 学分
+                  </span>
                 </div>
               </div>
             )}
