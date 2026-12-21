@@ -31,13 +31,13 @@ export const STAGE_ORDER: readonly CampaignStage[] = [
 
 export const PAYMENT_STATUS_META: Record<
   PaymentStatus,
-  { label: string; tone: 'muted' | 'amber' | 'green' | 'red' | 'subtle' }
+  { label: string; tone: 'muted' | 'amber' | 'green' | 'red' | 'blue' | 'subtle' }
 > = {
   unpaid: { label: '未缴费', tone: 'muted' },
   submitted: { label: '待核对', tone: 'amber' },
   verified: { label: '已核销', tone: 'green' },
   issue: { label: '金额异常', tone: 'red' },
-  exempt: { label: '无需缴费', tone: 'subtle' },
+  exempt: { label: '无需缴费', tone: 'blue' },
 }
 
 export const ORDER_MODE_LABELS: Record<OrderMode, string> = {

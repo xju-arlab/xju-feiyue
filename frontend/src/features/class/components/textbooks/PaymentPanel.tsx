@@ -42,7 +42,7 @@ type Props = {
   onOpenBatchPrices: () => void
 }
 
-type PayFilter = 'all' | 'submitted' | 'unpaid' | 'verified' | 'issue'
+type PayFilter = 'all' | 'submitted' | 'unpaid' | 'verified' | 'issue' | 'exempt' | 'unresponded'
 
 export function PaymentPanel({ campaign, onPreview, onOpenBatchPrices }: Props) {
   const { myOrder, paymentStats, canManage, members } = campaign
@@ -196,12 +196,33 @@ export function PaymentPanel({ campaign, onPreview, onOpenBatchPrices }: Props) 
     )
   }
 
+  const { exemptCount, unrespondedCount } = useMemo(() => {
+    let exempt = 0
+    let unresp = 0
+    for (const m of members ?? []) {
+      if (m.bookIds.length === 0) {
+        if (m.responded || m.paymentStatus === 'exempt') exempt++
+        else unresp++
+      } else if (m.paymentStatus === 'exempt') {
+        exempt++
+      }
+    }
+    return { exemptCount: exempt, unrespondedCount: unresp }
+  }, [members])
+
   const filteredMembers = useMemo(() => {
     const list = members ?? []
     const kw = search.trim().toLowerCase()
     return list.filter((m) => {
-      if (m.bookIds.length === 0 && filter !== 'all') return false
-      if (filter !== 'all' && m.paymentStatus !== filter) return false
+      const isExemptRow = (m.responded && m.bookIds.length === 0) || m.paymentStatus === 'exempt'
+      const isUnrespRow = !m.responded && m.bookIds.length === 0
+      if (filter === 'exempt') {
+        if (!isExemptRow) return false
+      } else if (filter === 'unresponded') {
+        if (!isUnrespRow) return false
+      } else if (filter !== 'all') {
+        if (m.bookIds.length === 0 || m.paymentStatus !== filter) return false
+      }
       if (kw && !m.name.toLowerCase().includes(kw) && !m.sid.toLowerCase().includes(kw)) {
         return false
       }
@@ -210,6 +231,8 @@ export function PaymentPanel({ campaign, onPreview, onOpenBatchPrices }: Props) 
   }, [members, filter, search])
 
   const myStatusMeta = PAYMENT_STATUS_META[myOrder.paymentStatus]
+  const myIsExempt = (myOrder.responded && myOrder.bookIds.length === 0) || myOrder.paymentStatus === 'exempt'
+  const myIsUnresponded = !myOrder.responded && myOrder.bookIds.length === 0
 
   return (
     <div className="tb-stack">
@@ -291,7 +314,11 @@ export function PaymentPanel({ campaign, onPreview, onOpenBatchPrices }: Props) 
             </h2>
             <span className="tb-inline-meta">
               {myOrder.bookIds.length === 0 ? (
-                '暂未订购，无需缴费'
+                myIsExempt ? (
+                  '已选全部不订 · 应付 ¥0.00 · 无需提交'
+                ) : (
+                  '尚未填报选书 · 应付 ¥0.00 · 无需提交'
+                )
               ) : (
                 <>
                   已订 <strong className="tb-mono">{myOrder.bookIds.length}</strong> 本
@@ -305,9 +332,11 @@ export function PaymentPanel({ campaign, onPreview, onOpenBatchPrices }: Props) 
             </span>
           </div>
           <span
-            className={`tb-tag tb-tag-${myOrder.bookIds.length === 0 ? 'subtle' : myStatusMeta.tone}`}
+            className={`tb-tag tb-tag-${
+              myIsExempt ? 'blue' : myIsUnresponded ? 'dashed' : myStatusMeta.tone
+            }`}
           >
-            {myOrder.bookIds.length === 0 ? '无需缴费' : myStatusMeta.label}
+            {myIsExempt ? '无需缴费' : myIsUnresponded ? '未填报' : myStatusMeta.label}
           </span>
         </div>
 
@@ -649,6 +678,10 @@ export function PaymentPanel({ campaign, onPreview, onOpenBatchPrices }: Props) 
                   ['unpaid', `未缴费 (${paymentStats.payersUnpaid})`],
                   ['verified', `已核销 (${paymentStats.payersVerified})`],
                   ['issue', `异常 (${paymentStats.payersIssue})`],
+                  ['exempt', `无需缴费 (${exemptCount})`],
+                  ...(unrespondedCount > 0
+                    ? ([['unresponded', `未填报 (${unrespondedCount})`]] as const)
+                    : []),
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -692,7 +725,15 @@ export function PaymentPanel({ campaign, onPreview, onOpenBatchPrices }: Props) 
                   const meta = PAYMENT_STATUS_META[m.paymentStatus]
                   const draft = getRowDraft(m)
                   const proofUrl = resolveUploadedUrl(m.paymentProofUrl)
-                  const isExempt = m.bookIds.length === 0
+                  const isZeroOrder = m.bookIds.length === 0
+                  const isExempt = (m.responded && isZeroOrder) || m.paymentStatus === 'exempt'
+                  const isUnresponded = !m.responded && isZeroOrder
+                  const statusLabel = isExempt
+                    ? '无需缴费'
+                    : isUnresponded
+                      ? '未填报'
+                      : meta.label
+                  const statusTone = isExempt ? 'blue' : isUnresponded ? 'dashed' : meta.tone
 
                   return (
                     <tr key={m.sid}>
@@ -702,14 +743,16 @@ export function PaymentPanel({ campaign, onPreview, onOpenBatchPrices }: Props) 
                       </td>
                       <td className="tb-mono">{m.bookIds.length}</td>
                       <td className="tb-mono">
-                        {isExempt
-                          ? '—'
-                          : m.payableAmount !== null
-                            ? formatYuan(m.payableAmount)
-                            : '待核价'}
+                        {isZeroOrder ? (
+                          <span className="tb-muted">¥0.00</span>
+                        ) : m.payableAmount !== null ? (
+                          formatYuan(m.payableAmount)
+                        ) : (
+                          '待核价'
+                        )}
                       </td>
                       <td>
-                        {isExempt ? (
+                        {isZeroOrder ? (
                           <span className="tb-muted">—</span>
                         ) : (
                           <input
@@ -734,7 +777,7 @@ export function PaymentPanel({ campaign, onPreview, onOpenBatchPrices }: Props) 
                                   url: proofUrl,
                                   title: `${m.name} (${m.sid}) 付款凭证`,
                                   subtitle: m.paymentRef || undefined,
-                                  badge: meta.label,
+                                  badge: statusLabel,
                                   downloadName: `${m.sid}-${m.name}-凭证.png`,
                                 })
                               }
@@ -745,16 +788,18 @@ export function PaymentPanel({ campaign, onPreview, onOpenBatchPrices }: Props) 
                           <div className="tb-proof-cell-text">
                             {m.paymentRef ? (
                               <span title={m.paymentRef}>{m.paymentRef}</span>
-                            ) : !proofUrl ? (
-                              <span className="tb-muted">未提交</span>
-                            ) : (
+                            ) : proofUrl ? (
                               <span className="tb-muted">已传图</span>
+                            ) : isZeroOrder ? (
+                              <span className="tb-muted">无需提交</span>
+                            ) : (
+                              <span className="tb-muted">未提交</span>
                             )}
                           </div>
                         </div>
                       </td>
                       <td>
-                        <span className={`tb-tag tb-tag-${meta.tone}`}>{meta.label}</span>
+                        <span className={`tb-tag tb-tag-${statusTone}`}>{statusLabel}</span>
                       </td>
                       <td>
                         <input
@@ -768,7 +813,7 @@ export function PaymentPanel({ campaign, onPreview, onOpenBatchPrices }: Props) 
                         />
                       </td>
                       <td>
-                        {!isExempt && (
+                        {!isZeroOrder && (
                           <div className="tb-row-actions">
                             <button
                               type="button"

@@ -275,6 +275,12 @@
   color: var(--color-text-muted);
 }
 
+.tb-tag-dashed {
+  background: transparent;
+  border: 1px dashed var(--color-border-strong);
+  color: var(--color-text-faint);
+}
+
 /* === Buttons === */
 
 .tb-btn {
