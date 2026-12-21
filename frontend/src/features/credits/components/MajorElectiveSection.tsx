@@ -287,47 +287,57 @@ export function MajorElectiveSection({
               <p className="mt-0.5 text-xs text-text-muted">
                 {report.ruleTitle}
                 {overflowCredits > 0 && report.projectedPassed
-                  ? ` · 已获 ${fmtCredit(report.earnedCredits)} + 在修/已选 ${fmtCredit(report.inProgressCredits + report.upcomingCredits)} = ${fmtCredit(report.projectedCredits)} 学分，可酌情退选`
-                  : !report.passed
-                    ? ` · 已获 ${fmtCredit(report.earnedCredits)} / 含在修与已选 ${fmtCredit(report.projectedCredits)} 学分`
-                    : ''}
+                  ? ' · 可酌情退选'
+                  : ''}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-col items-end tabular-nums">
-            <div className="flex items-baseline gap-1.5">
-              {hasPendingCredits ? (
-                <>
-                  <span className="text-sm text-text-muted">
-                    已获 {fmtCredit(report.earnedCredits)}
+          <div className="flex shrink-0 items-center gap-4 tabular-nums">
+            {hasPendingCredits ? (
+              <>
+                <div className="flex flex-col items-end gap-1">
+                  <span className="text-[11px] leading-none text-text-muted">
+                    已获得
                   </span>
-                  <span className="text-xs text-text-faint">→</span>
-                  <span
-                    className={cn(
-                      'font-serif text-2xl font-semibold',
-                      overflowCredits > 0
-                        ? 'text-[var(--cat-course)]'
-                        : 'text-text',
-                    )}
-                  >
-                    {fmtCredit(report.projectedCredits)}
-                  </span>
-                  <span className="text-sm text-text-faint">/ {req} 学分</span>
-                </>
-              ) : (
-                <>
-                  <span className="font-serif text-2xl font-semibold text-text">
+                  <span className="text-2xl font-semibold leading-none tracking-tight text-[var(--cat-tools)]">
                     {fmtCredit(report.earnedCredits)}
                   </span>
-                  <span className="text-sm text-text-faint">/ {req} 学分</span>
-                </>
-              )}
-            </div>
-            {hasPendingCredits && (
-              <span className="text-[11px] text-text-faint">
-                含在修与已选预计总学分
-              </span>
+                </div>
+                <span className="h-7 w-px bg-border" aria-hidden />
+                <div className="flex flex-col items-end gap-1">
+                  <span className="text-[11px] leading-none text-text-muted">
+                    预计总学分
+                  </span>
+                  <div className="flex items-baseline gap-1 leading-none">
+                    <span
+                      className={cn(
+                        'text-2xl font-semibold tracking-tight',
+                        overflowCredits > 0
+                          ? 'text-[var(--cat-course)]'
+                          : 'text-text',
+                      )}
+                    >
+                      {fmtCredit(report.projectedCredits)}
+                    </span>
+                    <span className="text-xs text-text-faint">
+                      / {req} 学分
+                    </span>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col items-end gap-1">
+                <span className="text-[11px] leading-none text-text-muted">
+                  已获得
+                </span>
+                <div className="flex items-baseline gap-1 leading-none">
+                  <span className="text-2xl font-semibold tracking-tight text-[var(--cat-tools)]">
+                    {fmtCredit(report.earnedCredits)}
+                  </span>
+                  <span className="text-xs text-text-faint">/ {req} 学分</span>
+                </div>
+              </div>
             )}
           </div>
         </div>
