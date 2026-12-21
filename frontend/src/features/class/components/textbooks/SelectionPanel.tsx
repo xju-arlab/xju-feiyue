@@ -402,7 +402,7 @@ export function SelectionPanel({ campaign, onPreview, onEditBook, onEditCampaign
                         {formatYuan(book.finalPrice)}
                       </strong>
                       <span className="tb-price-sub tb-mono">
-                        实结{book.estimatedPrice > 0 ? ` · 估 ${formatYuan(book.estimatedPrice)}` : ''}
+                        实结{book.estimatedPrice > 0 ? ` · 原 ${formatYuan(book.estimatedPrice)}` : ''}
                       </span>
                     </div>
                   ) : book.estimatedPrice === 0 ? (
@@ -416,7 +416,7 @@ export function SelectionPanel({ campaign, onPreview, onEditBook, onEditCampaign
                         {formatYuan(book.estimatedDiscountedPrice)}
                       </strong>
                       <span className="tb-price-sub tb-mono">
-                        估 {formatYuan(book.estimatedPrice)} ·{' '}
+                        原 {formatYuan(book.estimatedPrice)} ·{' '}
                         <span className={noDiscount ? '' : 'tb-text-green'}>
                           {noDiscount ? '无折扣' : formatDiscountLabel(book.discountRate)}
                         </span>
