@@ -58,6 +58,10 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
     () => new Set(books.filter((b) => b.mandatory).map((b) => b.id)),
     [books],
   )
+  const requiredIds = useMemo(
+    () => new Set(books.filter((b) => b.mandatory || b.courseType.includes('必')).map((b) => b.id)),
+    [books],
+  )
   const hasElectives = useMemo(
     () => books.some((b) => b.courseType.includes('选')),
     [books],
@@ -67,7 +71,7 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
     () => myOrder.mode ?? (hasElectives ? 'partial' : 'all'),
   )
   const [partialIds, setPartialIds] = useState<Set<string>>(() => {
-    const init = new Set(myOrder.bookIds)
+    const init = myOrder.responded ? new Set(myOrder.bookIds) : new Set(requiredIds)
     for (const id of mandatoryIds) init.add(id)
     return init
   })
@@ -75,10 +79,19 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
   // Sync draft state when switching campaign or after server update
   useEffect(() => {
     setMode(myOrder.mode ?? (hasElectives ? 'partial' : 'all'))
-    const next = new Set(myOrder.bookIds)
+    const next = myOrder.responded ? new Set(myOrder.bookIds) : new Set(requiredIds)
     for (const id of mandatoryIds) next.add(id)
     setPartialIds(next)
-  }, [campaign.id, myOrder.submittedAt, myOrder.mode, myOrder.bookIds, mandatoryIds, hasElectives])
+  }, [
+    campaign.id,
+    myOrder.responded,
+    myOrder.submittedAt,
+    myOrder.mode,
+    myOrder.bookIds,
+    mandatoryIds,
+    requiredIds,
+    hasElectives,
+  ])
 
   function isBookChecked(bookId: string): boolean {
     if (mandatoryIds.has(bookId)) return true
@@ -90,8 +103,8 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
   function handleSelectMode(nextMode: OrderMode) {
     if (isLockedForStudent) return
     if (nextMode === 'all' && hasElectives) return
-    if (nextMode === 'partial' && mode === 'all' && !myOrder.responded) {
-      setPartialIds(new Set(books.map((b) => b.id)))
+    if (nextMode === 'partial' && mode !== 'partial' && partialIds.size === mandatoryIds.size) {
+      setPartialIds(new Set(requiredIds))
     }
     setMode(nextMode)
   }

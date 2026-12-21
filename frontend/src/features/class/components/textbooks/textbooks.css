@@ -1793,55 +1793,63 @@
   cursor: not-allowed;
 }
 
-/* === Stage Stepper & Matrix === */
+/* === Stage Stepper & Matrix (0ms Optimistic + GPU Sliding Pill) === */
 
 .tb-stage-stepper {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+  padding: 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg-subtle);
+}
+
+.tb-stage-slider {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / 5);
+  border-radius: 5px;
+  background: var(--color-text);
+  box-shadow: 0 1px 3px rgba(15, 15, 15, 0.14);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tb-stage-step {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   padding: 8px 10px;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-bg);
+  border: none;
+  border-radius: 5px;
+  background: transparent;
   color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition:
-    background var(--transition),
-    border-color var(--transition),
-    color var(--transition);
+  transition: color 160ms ease, background 140ms ease;
 }
 
-.tb-stage-step:not(.is-active):hover:not(:disabled) {
-  border-color: var(--line-strong);
-  background: var(--color-bg-subtle);
+.tb-stage-step:not(.is-active):hover {
   color: var(--color-text);
 }
 
 .tb-stage-step.is-active {
-  border-color: var(--color-text);
-  background: var(--color-text);
   color: var(--color-bg);
   font-weight: 600;
 }
 
-.tb-stage-step.is-active:hover:not(:disabled) {
-  border-color: var(--color-text);
-  background: color-mix(in srgb, var(--color-text) 90%, black);
-  color: var(--color-bg);
-}
-
 .tb-stage-step:focus-visible {
   outline: 2px solid var(--color-link);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .tb-stage-num {
@@ -1850,9 +1858,15 @@
   width: 17px;
   height: 17px;
   border-radius: 999px;
-  background: var(--color-bg-subtle);
+  background: rgba(55, 53, 47, 0.08);
   color: var(--color-text-muted);
   font-size: 11px;
+  transition: background 180ms ease, color 180ms ease;
+}
+
+.tb-stage-step:not(.is-active):hover .tb-stage-num {
+  background: rgba(55, 53, 47, 0.14);
+  color: var(--color-text);
 }
 
 .tb-stage-step.is-active .tb-stage-num {
@@ -2125,6 +2139,15 @@
 
   .tb-stage-stepper {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .tb-stage-slider {
+    display: none;
+  }
+
+  .tb-stage-step.is-active {
+    background: var(--color-text);
   }
 }
 

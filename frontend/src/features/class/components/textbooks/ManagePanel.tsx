@@ -91,10 +91,9 @@ export function ManagePanel({
     })
   }, [members, filter, search])
 
-  async function handleStageChange(nextStage: CampaignStage) {
-    if (nextStage === campaign.stage || updateCampaignMut.isPending) return
-    await updateCampaignMut.mutateAsync({ stage: nextStage })
-    toast.success(`阶段已切换为「${STAGE_META[nextStage].label}」`)
+  function handleStageChange(nextStage: CampaignStage) {
+    if (nextStage === campaign.stage) return
+    updateCampaignMut.mutate({ stage: nextStage })
   }
 
   async function handleCopyUnresponded() {
@@ -171,6 +170,13 @@ export function ManagePanel({
         </div>
 
         <div className="tb-stage-stepper" role="group" aria-label="切换当前阶段">
+          <span
+            className="tb-stage-slider"
+            aria-hidden
+            style={{
+              transform: `translateX(${Math.max(0, STAGE_ORDER.indexOf(campaign.stage)) * 100}%)`,
+            }}
+          />
           {STAGE_ORDER.map((stage, idx) => {
             const meta = STAGE_META[stage]
             const active = campaign.stage === stage
@@ -179,9 +185,8 @@ export function ManagePanel({
                 key={stage}
                 type="button"
                 aria-pressed={active}
-                disabled={updateCampaignMut.isPending}
                 className={`tb-stage-step ${active ? 'is-active' : ''}`}
-                onClick={() => void handleStageChange(stage)}
+                onClick={() => handleStageChange(stage)}
               >
                 <span className="tb-stage-num tb-mono">{idx + 1}</span>
                 <span>{meta.label}</span>

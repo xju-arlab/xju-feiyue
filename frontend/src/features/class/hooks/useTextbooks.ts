@@ -89,13 +89,46 @@ export function useCreateCampaign() {
 }
 
 export function useUpdateCampaign(campaignId: string) {
+  const qc = useQueryClient()
+  const sid = useAuthStore((s) => s.user?.sid)
   const applyDetail = useApplyDetail()
   return useMutation({
     mutationFn: (body: TextbookCampaignUpdateIn) => updateTextbookCampaign(campaignId, body),
+    onMutate: async (body) => {
+      const detailKey = textbookKeys.detail(sid, campaignId)
+      const listKey = textbookKeys.list(sid)
+      await qc.cancelQueries({ queryKey: detailKey })
+      const prevDetail = qc.getQueryData<TextbookCampaignDetail>(detailKey)
+      if (prevDetail && body.stage) {
+        qc.setQueryData<TextbookCampaignDetail>(detailKey, {
+          ...prevDetail,
+          stage: body.stage,
+          isLockedForStudent: body.stage !== 'collecting' ? true : prevDetail.isLockedForStudent,
+        })
+      }
+      const prevList = qc.getQueryData<{ items: Array<{ id: string; stage: string }>; canManage: boolean }>(listKey)
+      if (prevList && body.stage) {
+        qc.setQueryData(listKey, {
+          ...prevList,
+          items: prevList.items.map((item) =>
+            item.id === campaignId ? { ...item, stage: body.stage } : item,
+          ),
+        })
+      }
+      return { prevDetail, prevList }
+    },
     onSuccess: (detail) => {
       applyDetail(detail)
     },
-    onError: (e) => toast.error(errMsg(e, '更新批次失败')),
+    onError: (e, _body, ctx) => {
+      if (ctx?.prevDetail) {
+        qc.setQueryData(textbookKeys.detail(sid, campaignId), ctx.prevDetail)
+      }
+      if (ctx?.prevList) {
+        qc.setQueryData(textbookKeys.list(sid), ctx.prevList)
+      }
+      toast.error(errMsg(e, '更新批次失败'))
+    },
   })
 }
 
