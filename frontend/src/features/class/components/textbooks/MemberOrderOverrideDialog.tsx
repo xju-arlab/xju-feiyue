@@ -1,10 +1,10 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Lock } from 'lucide-react'
+import { Check, Lock } from 'lucide-react'
 
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import type { MemberOrder, OrderMode, TextbookBook } from '@/api/schemas/textbook'
 import { usePutMemberOrder } from '../../hooks/useTextbooks'
-import { ORDER_MODE_LABELS } from './helpers'
+import { formatYuan, ORDER_MODE_LABELS } from './helpers'
 
 type Props = {
   open: boolean
@@ -16,6 +16,14 @@ type Props = {
 
 const MODES: readonly OrderMode[] = ['all', 'partial', 'none']
 
+function isElectiveBook(b: Pick<TextbookBook, 'courseType' | 'courseName'>): boolean {
+  return b.courseType.includes('选') || /选修|限选|任选/.test(b.courseName)
+}
+
+function cleanCourseName(name: string): string {
+  return name.replace(/\s*[（(]\s*(必修|选修|限选|任选)\s*[)）]\s*$/u, '').trim() || name
+}
+
 export function MemberOrderOverrideDialog({
   open,
   onOpenChange,
@@ -24,15 +32,24 @@ export function MemberOrderOverrideDialog({
   books,
 }: Props) {
   const mut = usePutMemberOrder(campaignId)
-  const mandatoryIds = useMemo(() => new Set(books.filter((b) => b.mandatory).map((b) => b.id)), [books])
+  const mandatoryIds = useMemo(
+    () => new Set(books.filter((b) => b.mandatory).map((b) => b.id)),
+    [books],
+  )
+  const requiredIds = useMemo(
+    () => new Set(books.filter((b) => b.mandatory || !isElectiveBook(b)).map((b) => b.id)),
+    [books],
+  )
+  const hasElectives = useMemo(() => books.some((b) => isElectiveBook(b)), [books])
 
-  const [mode, setMode] = useState<OrderMode>(member.mode ?? 'all')
+  const [mode, setMode] = useState<OrderMode>(
+    member.mode ?? (hasElectives ? 'partial' : 'all'),
+  )
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => {
-    const base = new Set(member.bookIds)
+    const base = member.responded ? new Set(member.bookIds) : new Set(requiredIds)
     for (const id of mandatoryIds) base.add(id)
     return base
   })
-  const [note, setNote] = useState(member.studentNote)
 
   function effectiveChecked(bookId: string): boolean {
     if (mandatoryIds.has(bookId)) return true
@@ -41,16 +58,26 @@ export function MemberOrderOverrideDialog({
     return selectedIds.has(bookId)
   }
 
+  function handleSelectMode(nextMode: OrderMode) {
+    if (nextMode === 'partial' && mode !== 'partial' && selectedIds.size === mandatoryIds.size) {
+      setSelectedIds(new Set(requiredIds))
+    }
+    setMode(nextMode)
+  }
+
   function toggleBook(bookId: string) {
     if (mandatoryIds.has(bookId)) return
+    const next = new Set(
+      mode === 'all' ? books.map((b) => b.id) : mode === 'none' ? mandatoryIds : selectedIds,
+    )
+    if (next.has(bookId)) next.delete(bookId)
+    else next.add(bookId)
+    for (const id of mandatoryIds) next.add(id)
+    setSelectedIds(next)
     if (mode !== 'partial') setMode('partial')
-    setSelectedIds((prev) => {
-      const next = new Set(mode === 'all' ? books.map((b) => b.id) : mode === 'none' ? mandatoryIds : prev)
-      if (next.has(bookId)) next.delete(bookId)
-      else next.add(bookId)
-      return next
-    })
   }
+
+  const chosenCount = books.filter((b) => effectiveChecked(b.id)).length
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -62,7 +89,7 @@ export function MemberOrderOverrideDialog({
         body: {
           mode,
           bookIds: finalIds,
-          studentNote: note.trim(),
+          studentNote: member.studentNote,
         },
       })
       onOpenChange(false)
@@ -74,66 +101,94 @@ export function MemberOrderOverrideDialog({
   return (
     <Dialog open={open} onOpenChange={(v) => !mut.isPending && onOpenChange(v)}>
       <DialogContent className="tb-dialog tb-dialog-wide" aria-describedby={undefined}>
-        <DialogTitle>
-          代为修改选书 · {member.name}
+        <DialogTitle className="tb-override-title">
+          <span>代为修改选书 · {member.name}</span>
           <span className="tb-title-sid">{member.sid}</span>
         </DialogTitle>
 
         <form className="tb-form" onSubmit={(e) => void handleSubmit(e)}>
-          <div className="tb-mode-group tb-mode-group-compact" role="radiogroup" aria-label="选书模式">
-            {MODES.map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="radio"
-                aria-checked={mode === m}
-                className={`tb-mode-card ${mode === m ? 'is-active' : ''}`}
-                onClick={() => setMode(m)}
-              >
-                <strong>{ORDER_MODE_LABELS[m]}</strong>
-              </button>
-            ))}
+          <div className="tb-override-bar">
+            <span className="tb-inline-meta">
+              已选 <strong className="tb-mono">{chosenCount}</strong> / {books.length} 本
+            </span>
+            <div className="tb-mode-seg" role="radiogroup" aria-label="选书模式">
+              {MODES.map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === m}
+                  className={`tb-mode-seg-btn ${mode === m ? 'is-active' : ''}`}
+                  onClick={() => handleSelectMode(m)}
+                >
+                  {ORDER_MODE_LABELS[m]}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="tb-override-list">
             {books.map((b) => {
               const checked = effectiveChecked(b.id)
               const locked = b.mandatory
+              const elective = isElectiveBook(b)
+              const displayPrice =
+                b.finalPrice !== null
+                  ? formatYuan(b.finalPrice)
+                  : b.estimatedPrice > 0
+                    ? formatYuan(b.estimatedDiscountedPrice)
+                    : '待定价'
               return (
-                <label
+                <div
                   key={b.id}
-                  className={`tb-override-row ${checked ? 'is-checked' : ''} ${locked ? 'is-locked' : ''}`}
+                  role="checkbox"
+                  aria-checked={checked}
+                  aria-disabled={locked || undefined}
+                  tabIndex={locked ? -1 : 0}
+                  className={`tb-override-row ${checked ? 'is-checked' : 'is-unchecked'} ${
+                    locked ? 'is-locked' : ''
+                  }`}
+                  onClick={() => toggleBook(b.id)}
+                  onKeyDown={(e) => {
+                    if (locked) return
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault()
+                      toggleBook(b.id)
+                    }
+                  }}
                 >
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    disabled={locked}
-                    onChange={() => toggleBook(b.id)}
-                  />
-                  <span className="tb-override-book">
-                    <strong>{b.title}</strong>
-                    <small>{b.courseName}</small>
+                  <span
+                    className={`tb-book-check-dot ${checked ? 'is-checked' : ''} ${
+                      locked ? 'is-locked' : ''
+                    }`}
+                    aria-hidden
+                  >
+                    {locked ? (
+                      <Lock size={10} strokeWidth={2.2} />
+                    ) : checked ? (
+                      <Check size={11} strokeWidth={2.8} />
+                    ) : null}
                   </span>
-                  {locked && (
-                    <span className="tb-tag tb-tag-amber">
-                      <Lock size={11} aria-hidden />
-                      必选
-                    </span>
-                  )}
-                </label>
+                  <div className="tb-override-book">
+                    <div className="tb-override-book-top">
+                      <strong>{b.title}</strong>
+                      <span className={`tb-tag ${elective ? 'tb-tag-blue' : 'tb-tag-amber'}`}>
+                        {elective ? '选修' : '必修'}
+                      </span>
+                      {locked && (
+                        <span className="tb-tag tb-tag-red">
+                          <Lock size={10} aria-hidden />
+                          必选
+                        </span>
+                      )}
+                    </div>
+                    <small>{cleanCourseName(b.courseName)}</small>
+                  </div>
+                  <span className="tb-override-price tb-mono">{displayPrice}</span>
+                </div>
               )
             })}
           </div>
-
-          <label>
-            备注说明
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={255}
-              placeholder="例如：班委代登记 / 补订"
-            />
-          </label>
 
           <div className="tb-form-footer">
             <button
