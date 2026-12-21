@@ -369,7 +369,7 @@ export function SelectionPanel({ campaign, onPreview, onEditBook, onEditCampaign
                         }}
                         title="点击复制 ISBN"
                       >
-                        {book.isbn}
+                        ISBN {book.isbn}
                         <Copy size={11} aria-hidden />
                       </button>
                     )}
