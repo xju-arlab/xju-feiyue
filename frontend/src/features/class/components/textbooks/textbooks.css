@@ -144,9 +144,24 @@
   border-radius: var(--radius-sm);
   font-size: 13px;
   color: var(--color-text-muted);
+  outline: none;
   transition:
     background var(--transition),
     color var(--transition);
+}
+
+.tb-subtabs button:focus:not(:focus-visible),
+.tb-mode-seg-btn:focus:not(:focus-visible),
+.tb-stage-step:focus:not(:focus-visible),
+.tb-book-card:focus:not(:focus-visible),
+.tb-btn:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+.tb-subtabs button:focus-visible {
+  outline: 2px solid var(--line-strong);
+  outline-offset: -2px;
 }
 
 .tb-subtabs button:hover {
@@ -688,15 +703,106 @@
   flex-direction: column;
 }
 
+.tb-quiet-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 10px;
+}
+
 .tb-quiet-note {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 10px;
-  margin-bottom: 12px;
+  gap: 6px 8px;
   font-size: 12px;
   line-height: 1.5;
   color: var(--color-text-muted);
+}
+
+.tb-ddl-slot {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.tb-ddl-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 5px;
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  font-size: 11.5px;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.tb-ddl-badge.is-expired {
+  background: var(--tag-research-bg);
+  border-color: transparent;
+  color: var(--cat-research);
+}
+
+.tb-ddl-countdown {
+  color: var(--color-text-muted);
+}
+
+.tb-ddl-badge.is-expired .tb-ddl-countdown {
+  color: var(--cat-research);
+}
+
+.tb-ddl-set-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 5px;
+  border: 1px dashed var(--line-strong);
+  background: transparent;
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background var(--transition), color var(--transition), border-color var(--transition);
+}
+
+.tb-ddl-set-btn:hover {
+  background: var(--color-bg-subtle);
+  color: var(--color-text);
+  border-style: solid;
+}
+
+.tb-ddl-inline-editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.tb-ddl-inline-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.tb-ddl-inline-input {
+  padding: 5px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 12.5px;
+  font-family: var(--font-mono);
 }
 
 .tb-quiet-note-icon {
@@ -755,7 +861,6 @@
 
 .tb-book-card.is-selected {
   background: var(--color-bg);
-  box-shadow: inset 2px 0 0 var(--color-text);
 }
 
 .tb-book-card.is-selected:not(.is-disabled):hover {

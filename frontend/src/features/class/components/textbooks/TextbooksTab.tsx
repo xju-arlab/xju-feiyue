@@ -316,6 +316,7 @@ export function TextbooksTab() {
           campaign={detail}
           onPreview={setLightbox}
           onEditBook={canManage ? (book) => setEditingBook(book) : undefined}
+          onEditCampaign={canManage ? () => setEditingCampaign(true) : undefined}
         />
       ) : effectiveSubView === 'payment' ? (
         <PaymentPanel

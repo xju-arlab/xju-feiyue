@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
+  CalendarClock,
   Copy,
   FileSpreadsheet,
   Pencil,
@@ -29,9 +30,11 @@ import {
   copyText,
   formatDateTime,
   formatYuan,
+  fromDatetimeLocalValue,
   ORDER_MODE_LABELS,
   STAGE_META,
   STAGE_ORDER,
+  toDatetimeLocalValue,
 } from './helpers'
 import type { LightboxImage } from './ImageLightbox'
 import { MemberOrderOverrideDialog } from './MemberOrderOverrideDialog'
@@ -70,6 +73,16 @@ export function ManagePanel({
   const [search, setSearch] = useState('')
   const [exporting, setExporting] = useState(false)
   const [overrideMember, setOverrideMember] = useState<MemberOrder | null>(null)
+  const [ddlInput, setDdlInput] = useState(() => toDatetimeLocalValue(campaign.deadlineAt))
+
+  useEffect(() => {
+    setDdlInput(toDatetimeLocalValue(campaign.deadlineAt))
+  }, [campaign.id, campaign.deadlineAt])
+
+  async function handleSaveDdl() {
+    await updateCampaignMut.mutateAsync({ deadlineAt: fromDatetimeLocalValue(ddlInput) })
+    toast.success(ddlInput ? '选书截止时间已更新' : '已清除截止时间')
+  }
 
   const members = useMemo(() => campaign.members ?? [], [campaign.members])
   const unrespondedMembers = useMemo(() => members.filter((m) => !m.responded), [members])
@@ -193,6 +206,43 @@ export function ManagePanel({
               </button>
             )
           })}
+        </div>
+
+        <div className="tb-ddl-inline-editor">
+          <span className="tb-ddl-inline-label">
+            <CalendarClock size={13} aria-hidden />
+            班内选书截止（DDL）
+          </span>
+          <input
+            type="datetime-local"
+            className="tb-ddl-inline-input"
+            value={ddlInput}
+            onChange={(e) => setDdlInput(e.target.value)}
+            aria-label="班内选书截止时间"
+          />
+          <button
+            type="button"
+            className="tb-btn tb-btn-sm"
+            disabled={updateCampaignMut.isPending}
+            onClick={() => void handleSaveDdl()}
+          >
+            保存 DDL
+          </button>
+          {campaign.deadlineAt && (
+            <button
+              type="button"
+              className="tb-btn tb-btn-sm tb-btn-ghost"
+              disabled={updateCampaignMut.isPending}
+              onClick={() => {
+                setDdlInput('')
+                void updateCampaignMut.mutateAsync({ deadlineAt: null }).then(() => {
+                  toast.success('已清除截止时间')
+                })
+              }}
+            >
+              清除
+            </button>
+          )}
         </div>
       </section>
 

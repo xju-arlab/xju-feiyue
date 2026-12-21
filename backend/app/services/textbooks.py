@@ -117,6 +117,14 @@ def infer_discount_rate(course_name: str, title: str, explicit: float | None = N
     return 0.78
 
 
+def normalize_course_type(course_name: str, course_type: str | None) -> str:
+    raw = (course_type or "").strip()
+    if any(k in course_name for k in ("选修", "限选", "任选")):
+        if not raw or raw == "必修":
+            return "选修"
+    return raw or "必修"
+
+
 def _round2(val: float) -> float:
     return round(val + 1e-9, 2)
 
@@ -594,7 +602,7 @@ async def sync_from_cxg(
                 cxg_course_id=item.cxg_course_id,
                 cxg_course_book_id=item.cxg_course_book_id,
                 course_name=item.course_name.strip(),
-                course_type=item.course_type.strip() or "必修",
+                course_type=normalize_course_type(item.course_name, item.course_type),
                 teacher=item.teacher.strip(),
                 title=item.title.strip(),
                 isbn=item.isbn.strip(),
@@ -615,7 +623,7 @@ async def sync_from_cxg(
             existing.cxg_course_id = item.cxg_course_id or existing.cxg_course_id
             existing.cxg_course_book_id = item.cxg_course_book_id or existing.cxg_course_book_id
             existing.course_name = item.course_name.strip()
-            existing.course_type = item.course_type.strip() or existing.course_type
+            existing.course_type = normalize_course_type(item.course_name, item.course_type)
             existing.teacher = item.teacher.strip()
             existing.title = item.title.strip()
             if item.isbn.strip():
@@ -747,7 +755,7 @@ async def upsert_student_order(
     books = await _load_books(db, campaign.id)
     valid_ids = {b.id for b in books}
     mandatory_ids = {b.id for b in books if b.mandatory}
-    has_electives = any("选" in b.course_type for b in books)
+    has_electives = any("选" in b.course_type or "选修" in b.course_name for b in books)
 
     if body.mode == "all":
         if not is_committee_override and has_electives:

@@ -31,6 +31,7 @@ type Props = {
   campaign: TextbookCampaignDetail
   onPreview: (img: LightboxImage) => void
   onEditBook?: ((book: TextbookBook) => void) | undefined
+  onEditCampaign?: (() => void) | undefined
 }
 
 const MODES: readonly { value: OrderMode; label: string }[] = [
@@ -38,6 +39,23 @@ const MODES: readonly { value: OrderMode; label: string }[] = [
   { value: 'partial', label: '部分订' },
   { value: 'none', label: '全部不订' },
 ]
+
+function isElectiveBook(book: Pick<TextbookBook, 'courseType' | 'courseName'>): boolean {
+  return book.courseType.includes('选') || /选修|限选|任选/.test(book.courseName)
+}
+
+function formatDdlCountdown(iso: string): { text: string; expired: boolean } {
+  const diffMs = new Date(iso).getTime() - Date.now()
+  if (!Number.isFinite(diffMs)) return { text: '', expired: false }
+  if (diffMs <= 0) return { text: '已截止', expired: true }
+  const mins = Math.floor(diffMs / 60_000)
+  const days = Math.floor(mins / (60 * 24))
+  const hours = Math.floor((mins % (60 * 24)) / 60)
+  const remMins = mins % 60
+  if (days > 0) return { text: `剩 ${days} 天 ${hours} 小时`, expired: false }
+  if (hours > 0) return { text: `剩 ${hours} 小时 ${remMins} 分`, expired: false }
+  return { text: `剩 ${Math.max(1, remMins)} 分钟`, expired: false }
+}
 
 function cleanCourseName(name: string): string {
   return name.replace(/\s*[（(]\s*(必修|选修|限选|任选)\s*[)）]\s*$/u, '').trim() || name
@@ -49,7 +67,7 @@ function formatEdition(edition: string): string {
   return /^\d+$/.test(trimmed) ? `第${trimmed}版` : trimmed
 }
 
-export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
+export function SelectionPanel({ campaign, onPreview, onEditBook, onEditCampaign }: Props) {
   const { myOrder, books, isLockedForStudent, canManage } = campaign
   const putOrder = usePutMyOrder(campaign.id)
   const deleteBookMut = useDeleteBook(campaign.id)
@@ -59,13 +77,10 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
     [books],
   )
   const requiredIds = useMemo(
-    () => new Set(books.filter((b) => b.mandatory || b.courseType.includes('必')).map((b) => b.id)),
+    () => new Set(books.filter((b) => b.mandatory || !isElectiveBook(b)).map((b) => b.id)),
     [books],
   )
-  const hasElectives = useMemo(
-    () => books.some((b) => b.courseType.includes('选')),
-    [books],
-  )
+  const hasElectives = useMemo(() => books.some((b) => isElectiveBook(b)), [books])
 
   const [mode, setMode] = useState<OrderMode>(
     () => myOrder.mode ?? (hasElectives ? 'partial' : 'all'),
@@ -170,24 +185,43 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
     })
   }
 
+  const ddlInfo = campaign.deadlineAt ? formatDdlCountdown(campaign.deadlineAt) : null
+
   return (
     <div className="tb-selection-wrap">
-      {/* Quiet Single-line Notice & Deadlines */}
-      <div className="tb-quiet-note" role="note">
-        <Info size={13} className="tb-quiet-note-icon" aria-hidden />
-        <span>价格仅供参考（除思政外约 78 折），以发书实际结算为准；截止后原则上不可退换。</span>
-        {campaign.deadlineAt && (
-          <span className="tb-quiet-deadline">
-            <CalendarClock size={12} aria-hidden />
-            班内截止 {formatDateTime(campaign.deadlineAt)}
-          </span>
-        )}
-        {campaign.platformDeadlineAt && (
-          <span className="tb-quiet-deadline">
-            <CalendarClock size={12} aria-hidden />
-            平台截止 {formatDateTime(campaign.platformDeadlineAt)}
-          </span>
-        )}
+      {/* Quiet Single-line Notice (left) + DDL Badge right above Mode Segmented Control (right) */}
+      <div className="tb-quiet-bar" role="note">
+        <div className="tb-quiet-note">
+          <Info size={13} className="tb-quiet-note-icon" aria-hidden />
+          <span>价格仅供参考（除思政外约 78 折），以发书实际结算为准；截止后原则上不可退换。</span>
+        </div>
+
+        <div className="tb-ddl-slot">
+          {campaign.deadlineAt ? (
+            <span
+              className={`tb-ddl-badge tb-mono ${ddlInfo?.expired ? 'is-expired' : ''}`}
+              title={
+                campaign.platformDeadlineAt
+                  ? `畅想谷平台截止：${formatDateTime(campaign.platformDeadlineAt)}`
+                  : undefined
+              }
+            >
+              <CalendarClock size={12} aria-hidden />
+              <span>截止 {formatDateTime(campaign.deadlineAt)}</span>
+              {ddlInfo?.text && <span className="tb-ddl-countdown">· {ddlInfo.text}</span>}
+            </span>
+          ) : campaign.platformDeadlineAt ? (
+            <span className="tb-ddl-badge tb-mono">
+              <CalendarClock size={12} aria-hidden />
+              <span>平台截止 {formatDateTime(campaign.platformDeadlineAt)}</span>
+            </span>
+          ) : canManage && onEditCampaign ? (
+            <button type="button" className="tb-ddl-set-btn" onClick={onEditCampaign}>
+              <CalendarClock size={12} aria-hidden />
+              设置截止 DDL
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {campaign.notice && <p className="tb-quiet-extra-notice">{campaign.notice}</p>}
@@ -257,7 +291,7 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
         <div className="tb-book-list">
           {books.map((book) => {
             const checked = isBookChecked(book.id)
-            const isRequiredCourse = book.courseType.includes('必')
+            const isElective = isElectiveBook(book)
             const noDiscount = book.discountRate >= 0.999
             const cardDisabled = isLockedForStudent || book.mandatory
             const displayCourse = cleanCourseName(book.courseName)
@@ -310,9 +344,9 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
                   <div className="tb-book-course-row">
                     <span className="tb-course-name">{displayCourse}</span>
                     <span
-                      className={`tb-tag ${isRequiredCourse ? 'tb-tag-amber' : 'tb-tag-blue'}`}
+                      className={`tb-tag ${isElective ? 'tb-tag-blue' : 'tb-tag-amber'}`}
                     >
-                      {book.courseType || '必修'}
+                      {isElective ? '选修' : book.courseType || '必修'}
                     </span>
                     {book.mandatory && (
                       <span className="tb-tag tb-tag-red">
