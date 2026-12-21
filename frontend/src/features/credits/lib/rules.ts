@@ -136,7 +136,7 @@ export function isCsCollegeCourse(code: string): boolean {
 
 /**
  * 参考识别：是否为「外学院学科交叉课」（严格排除计算机学院本院课程）。
- * 依据：大三第一学期附件3非计算机学院课表、教务「学科交叉」类别标记，或外年级/专业选课标记。
+ * 依据：大三上附件3 + 大三下教务跨专业选课表中的非计算机学院课、教务「学科交叉」类别标记，或外年级/专业选课标记。
  */
 export function isNonCsCrossDisciplinaryCourse(input: {
   code?: string
@@ -146,6 +146,9 @@ export function isNonCsCrossDisciplinaryCourse(input: {
 }): boolean {
   const cat = (input.category || '').replace(/\s+/g, '')
   if (MODULE_RE.test(input.course) || /通识选修|通识教育/.test(cat)) {
+    return false
+  }
+  if (/核心课|必修/.test(cat) && !/选修|学科交叉/.test(cat)) {
     return false
   }
   const code = (input.code || extractCourseCode(input.course)).trim()
@@ -166,6 +169,9 @@ export function isMajorElectiveCourse(input: {
   const cat = (input.category || '').replace(/\s+/g, '')
   // 排除通识选修（含尔雅/学堂云模块课）与公共任选课。
   if (MODULE_RE.test(input.course) || /通识选修|通识教育|公共课/.test(cat)) {
+    return false
+  }
+  if (/核心课|必修/.test(cat) && !/选修|学科交叉/.test(cat)) {
     return false
   }
   if (/专业.*选修|学科交叉/.test(cat)) return true
@@ -513,6 +519,7 @@ export function buildMajorElectiveReport(
   const failedCredits = sumItemCredits(failed, 'credit')
 
   const req = CS_2024_2025_ELECTIVE_RULE.requiredTotalCredits
+  const inMajorMinCr = CS_2024_2025_ELECTIVE_RULE.requiredInMajorMinCredits
 
   const crossEarned = earned.filter((c) => c.isCrossDisciplinary)
   const crossInProgress = inProgress.filter((c) => c.isCrossDisciplinary)
@@ -535,16 +542,37 @@ export function buildMajorElectiveReport(
   const crossProjectedPassed =
     crossProjectedCredits >= crossMinCr && crossProjectedCount >= crossMinCnt
 
-  // 总学分 24 中至少 4 学分须来自外学院学科交叉课（本院选修再多也不能替代这 4 学分）。
+  const inMajorEarnedCredits = round2(
+    Math.max(0, earnedCredits - crossEarnedCredits),
+  )
+  const inMajorProjectedCredits = round2(
+    Math.max(0, projectedCredits - crossProjectedCredits),
+  )
+  const inMajorPassed = inMajorEarnedCredits >= inMajorMinCr
+  const inMajorProjectedPassed = inMajorProjectedCredits >= inMajorMinCr
+
+  // 专业内选修 ≥ 20 学分与外学院学科交叉 ≥ 4 学分互相独立，不可替代。
+  const inMajorEarnedShortfall = round2(
+    Math.max(0, inMajorMinCr - inMajorEarnedCredits),
+  )
+  const inMajorProjectedShortfall = round2(
+    Math.max(0, inMajorMinCr - inMajorProjectedCredits),
+  )
   const crossEarnedShortfall = round2(Math.max(0, crossMinCr - crossEarnedCredits))
   const crossProjectedShortfall = round2(
     Math.max(0, crossMinCr - crossProjectedCredits),
   )
   const shortfallCredits = round2(
-    Math.max(Math.max(0, req - earnedCredits), crossEarnedShortfall),
+    Math.max(
+      Math.max(0, req - earnedCredits),
+      inMajorEarnedShortfall + crossEarnedShortfall,
+    ),
   )
   const projectedShortfallCredits = round2(
-    Math.max(Math.max(0, req - projectedCredits), crossProjectedShortfall),
+    Math.max(
+      Math.max(0, req - projectedCredits),
+      inMajorProjectedShortfall + crossProjectedShortfall,
+    ),
   )
 
   const byCode = new Map(courses.filter((c) => c.code).map((c) => [c.code, c]))
@@ -602,11 +630,19 @@ export function buildMajorElectiveReport(
     upcomingCount: upcoming.length,
     ungradedPastCount: ungradedPast.length,
     failedCount: failed.length,
-    passed: earnedCredits >= req && mandatoryPassed && crossPassed,
+    passed:
+      earnedCredits >= req && inMajorPassed && mandatoryPassed && crossPassed,
     projectedPassed:
-      projectedCredits >= req && mandatoryProjectedPassed && crossProjectedPassed,
+      projectedCredits >= req &&
+      inMajorProjectedPassed &&
+      mandatoryProjectedPassed &&
+      crossProjectedPassed,
     shortfallCredits,
     projectedShortfallCredits,
+    inMajorEarnedCredits,
+    inMajorProjectedCredits,
+    inMajorPassed,
+    inMajorProjectedPassed,
     mandatoryTotalCount,
     mandatoryTotalCredits,
     mandatoryEarnedCount,

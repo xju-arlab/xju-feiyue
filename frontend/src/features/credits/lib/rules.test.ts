@@ -479,4 +479,45 @@ describe('buildMajorElectiveReport — 外学院学科交叉 4 学分排除计�
     expect(byCode.get('136000089')?.isCrossDisciplinary).toBe(true)
     expect(byCode.get('136000089')?.offeringDept).toBe('交通运输工程学院')
   })
+
+  it('大三下新增课表：100048/100513 非 122 开头也按计算机学院排除；123000222/126000438 计入外学院交叉', () => {
+    const transcript: ParsedCourse[] = [
+      // 非 122 开头但属于计算机学院的学科交叉课 → 不得计入外学院交叉 4 学分
+      pc('100048', '移动通信', 2, 2, '2026-2027学年第二学期', {
+        category: '专业-24/学科交叉课-选修24',
+      }),
+      pc('100513', '物联网技术与应用', 2, 2, '2026-2027学年第二学期', {
+        category: '专业-24/选修课-24',
+      }),
+      // 大三下选课页抓回的外学院学科交叉课
+      pc('123000222', '科技写作与表达', 2, 2, '2026-2027学年第二学期', {
+        category: '专业-24/学科交叉课-选修24',
+      }),
+      pc('126000438', '实验设计与数据处理方法', 2, 2, '2026-2027学年第二学期', {
+        category: '专业-24/学科交叉课-选修24',
+      }),
+      // 软件学院核心课（不应被误判为选修）
+      pc('129000048', '信息检索与论文写作', 1, 1, '2026-2027学年第二学期', {
+        category: '专业-24/核心课-24',
+      }),
+    ]
+
+    const rep = buildMajorElectiveReport(transcript, null)
+    expect(rep.earnedCredits).toBe(8)
+    expect(rep.inMajorEarnedCredits).toBe(4)
+    expect(rep.crossEarnedCredits).toBe(4)
+    expect(rep.crossEarnedCount).toBe(2)
+    expect(rep.crossPassed).toBe(true)
+
+    const byCode = new Map(rep.courses.map((c) => [c.code, c]))
+    expect(byCode.get('100048')?.isCsOwnCourse).toBe(true)
+    expect(byCode.get('100048')?.isCrossDisciplinary).toBe(false)
+    expect(byCode.get('100513')?.isCsOwnCourse).toBe(true)
+    expect(byCode.get('100513')?.isCrossDisciplinary).toBe(false)
+    expect(byCode.get('123000222')?.isCrossDisciplinary).toBe(true)
+    expect(byCode.get('123000222')?.offeringDept).toBe('机械工程学院（智能制造现代产业学院）')
+    expect(byCode.get('126000438')?.isCrossDisciplinary).toBe(true)
+    expect(byCode.get('126000438')?.offeringDept).toBe('纺织与服装学院')
+    expect(byCode.has('129000048')).toBe(false)
+  })
 })

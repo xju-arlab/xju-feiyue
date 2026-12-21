@@ -112,3 +112,69 @@ async def test_rejects_non_pdf(client: AsyncClient) -> None:
         files={"file": ("x.pdf", b"not a pdf", "application/pdf")},
     )
     assert r.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_list_cross_disciplinary_courses(
+    client: AsyncClient, db_session
+) -> None:
+    from app.db.models import CrossDisciplinaryCourse
+
+    db_session.add_all(
+        [
+            CrossDisciplinaryCourse(
+                semester="2026-2027学年第二学期",
+                source="jwxt_wnjzyxk_spring",
+                seq=1,
+                dept="机械工程学院（智能制造现代产业学院）",
+                code="123000222",
+                name="科技写作与表达",
+                credit=2.0,
+                category="专业-24/学科交叉课-选修24",
+                class_no="001",
+                campus="博达校区",
+                is_cs_college=False,
+            ),
+            CrossDisciplinaryCourse(
+                semester="2026-2027学年第二学期",
+                source="jwxt_wnjzyxk_spring",
+                seq=2,
+                dept="计算机科学与技术学院（网络空间安全学院）",
+                code="100048",
+                name="移动通信",
+                credit=2.0,
+                category="专业-24/学科交叉课-选修24",
+                class_no="001",
+                campus="博达校区",
+                is_cs_college=True,
+            ),
+            CrossDisciplinaryCourse(
+                semester="2026-2027学年第一学期",
+                source="attachment3_fall",
+                seq=1,
+                dept="法学院",
+                code="020595",
+                name="商法",
+                category="专业-24/学科交叉课",
+                campus="红湖校区",
+                is_cs_college=False,
+            ),
+        ]
+    )
+    await db_session.commit()
+
+    r = await client.get("/notes/cross-disciplinary-courses")
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["semesters"] == ["2026-2027学年第二学期", "2026-2027学年第一学期"]
+    assert body["total"] == 3
+
+    r_spring = await client.get(
+        "/notes/cross-disciplinary-courses",
+        params={"semester": "2026-2027学年第二学期", "excludeCs": "true"},
+    )
+    assert r_spring.status_code == 200
+    spring_body = r_spring.json()
+    assert spring_body["total"] == 1
+    assert spring_body["courses"][0]["code"] == "123000222"
+    assert spring_body["courses"][0]["isCsCollege"] is False

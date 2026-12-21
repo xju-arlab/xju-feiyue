@@ -885,3 +885,34 @@ class HomeworkSubmission(Base):
     size: Mapped[int] = mapped_column(Integer, nullable=False)
     files: Mapped[list[dict] | None] = mapped_column(JSON, nullable=True)
     submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class CrossDisciplinaryCourse(Base):
+    """Cross-disciplinary / cross-major elective course offerings by semester."""
+
+    __tablename__ = "cross_disciplinary_courses"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    semester: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    source: Mapped[str] = mapped_column(String(48), nullable=False)
+    seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    dept: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    code: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(256), nullable=False)
+    credit: Mapped[float | None] = mapped_column(Float, nullable=True)
+    category: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    class_no: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    class_name: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    capacity: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    enrolled: Mapped[str] = mapped_column(String(32), nullable=False, default="")
+    available: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    weeks: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    teachers: Mapped[str] = mapped_column(String(256), nullable=False, default="")
+    schedule: Mapped[str] = mapped_column(String(256), nullable=False, default="")
+    location: Mapped[str] = mapped_column(String(256), nullable=False, default="")
+    campus: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    is_cs_college: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    note: Mapped[str] = mapped_column(String(512), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )

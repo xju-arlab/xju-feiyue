@@ -20,9 +20,11 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from fastapi.responses import JSONResponse
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import User
-from app.deps import get_current_user
+from app.db.models import CrossDisciplinaryCourse, User
+from app.deps import get_current_user, get_db
 
 router = APIRouter(prefix="/notes", tags=["transcript"])
 
@@ -94,3 +96,62 @@ async def get_transcript(
             }
         )
     return Response(content=pdf_bytes, media_type="application/pdf")
+
+
+@router.get("/cross-disciplinary-courses")
+async def list_cross_disciplinary_courses(
+    semester: str | None = Query(None),
+    exclude_cs: bool = Query(False, alias="excludeCs"),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """查询数据库中的学科交叉课 / 跨专业选修课清单（按学期与可选过滤计算机学院）。"""
+    sem_rows = (
+        await db.execute(
+            select(CrossDisciplinaryCourse.semester)
+            .distinct()
+            .order_by(CrossDisciplinaryCourse.semester.desc())
+        )
+    ).scalars().all()
+
+    stmt = select(CrossDisciplinaryCourse).order_by(
+        CrossDisciplinaryCourse.semester.desc(),
+        CrossDisciplinaryCourse.dept.asc(),
+        CrossDisciplinaryCourse.code.asc(),
+        CrossDisciplinaryCourse.class_no.asc(),
+    )
+    if semester:
+        stmt = stmt.where(CrossDisciplinaryCourse.semester == semester.strip())
+    if exclude_cs:
+        stmt = stmt.where(CrossDisciplinaryCourse.is_cs_college.is_(False))
+
+    rows = (await db.execute(stmt)).scalars().all()
+    return {
+        "semesters": list(sem_rows),
+        "total": len(rows),
+        "courses": [
+            {
+                "id": c.id,
+                "semester": c.semester,
+                "source": c.source,
+                "seq": c.seq,
+                "dept": c.dept,
+                "code": c.code,
+                "name": c.name,
+                "credit": c.credit,
+                "category": c.category,
+                "classNo": c.class_no,
+                "className": c.class_name,
+                "capacity": c.capacity,
+                "enrolled": c.enrolled,
+                "available": c.available,
+                "weeks": c.weeks,
+                "teachers": c.teachers,
+                "schedule": c.schedule,
+                "location": c.location,
+                "campus": c.campus,
+                "isCsCollege": c.is_cs_college,
+                "note": c.note,
+            }
+            for c in rows
+        ],
+    }

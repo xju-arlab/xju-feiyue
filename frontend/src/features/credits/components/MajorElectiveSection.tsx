@@ -12,6 +12,8 @@ import {
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { cn } from '@/lib/cn'
 import {
+  CROSS_DISCIPLINARY_SPRING_XLSX_NAME,
+  CROSS_DISCIPLINARY_SPRING_XLSX_URL,
   CROSS_DISCIPLINARY_XLSX_NAME,
   CROSS_DISCIPLINARY_XLSX_URL,
 } from '../crossDisciplinaryData'
@@ -205,6 +207,11 @@ export function MajorElectiveSection({
   )
 
   const req = report.requiredTotalCredits
+  const overflowCredits = Math.max(
+    0,
+    Math.round((report.projectedCredits - req) * 100) / 100,
+  )
+  const hasPendingCredits = report.projectedCredits > report.earnedCredits
   const crossShortfallCr = Math.max(
     0,
     Math.round((report.requiredCrossMinCredits - report.crossProjectedCredits) * 100) / 100,
@@ -224,6 +231,7 @@ export function MajorElectiveSection({
   const inProgressPct = (report.inProgressCredits / totalSpan) * 100
   const upcomingPct = (report.upcomingCredits / totalSpan) * 100
   const missingPct = (report.projectedShortfallCredits / totalSpan) * 100
+  const targetLinePct = (req / totalSpan) * 100
 
   const upcomingSemLabel = upcomingItems[0]?.semester
     ? `${upcomingItems[0].semester} · 选课阶段未开课`
@@ -231,7 +239,7 @@ export function MajorElectiveSection({
 
   return (
     <div className="flex flex-col gap-6">
-      {/* 顶部总览：Notion 素白卡片 + 三段进度条 + 细线指标栏 */}
+      {/* 顶部总览：Notion 素白卡片 + 四段进度条（含 24 学分达标线） + 细线指标栏 */}
       <section className="rounded-lg border border-border bg-bg p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-2.5">
@@ -252,65 +260,121 @@ export function MajorElectiveSection({
               />
             )}
             <div>
-              <h2 className="text-base font-semibold text-text">
-                {report.passed
-                  ? '专业选修全部要求已达标'
-                  : report.projectedPassed
-                    ? `已获 ${fmtCredit(report.earnedCredits)} 学分，含本学期在修与下学期已选预计达标`
-                    : report.projectedCredits >= req && !report.crossProjectedPassed
-                      ? `专业选修总量已有 ${fmtCredit(report.projectedCredits)} 学分，仍缺外学院学科交叉 ${fmtCredit(crossShortfallCr)} 学分（${crossShortfallCnt} 门）`
-                      : `专业选修尚差 ${fmtCredit(report.projectedShortfallCredits)} 学分`}
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-text">
+                  {report.passed
+                    ? '专业选修全部要求已达标'
+                    : report.projectedPassed
+                      ? overflowCredits > 0
+                        ? `含在修与已选共 ${fmtCredit(report.projectedCredits)} 学分，已超出目标 ${fmtCredit(overflowCredits)} 学分`
+                        : `含在修与已选刚好达标（${fmtCredit(report.projectedCredits)} / ${req} 学分）`
+                      : report.projectedCredits >= req && !report.crossProjectedPassed
+                        ? `专业选修总量已有 ${fmtCredit(report.projectedCredits)} 学分，仍缺外学院学科交叉 ${fmtCredit(crossShortfallCr)} 学分（${crossShortfallCnt} 门）`
+                        : `专业选修尚差 ${fmtCredit(report.projectedShortfallCredits)} 学分`}
+                </h2>
+                {overflowCredits > 0 && (
+                  <span
+                    className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium tabular-nums"
+                    style={{
+                      background: 'var(--tag-course-bg)',
+                      color: 'var(--cat-course)',
+                    }}
+                  >
+                    多选 +{fmtCredit(overflowCredits)} 学分
+                  </span>
+                )}
+              </div>
               <p className="mt-0.5 text-xs text-text-muted">
                 {report.ruleTitle}
-                {!report.passed &&
-                  ` · 已获 ${fmtCredit(report.earnedCredits)} / 含在修与已选 ${fmtCredit(report.projectedCredits)} 学分`}
+                {overflowCredits > 0 && report.projectedPassed
+                  ? ` · 已获 ${fmtCredit(report.earnedCredits)} + 在修/已选 ${fmtCredit(report.inProgressCredits + report.upcomingCredits)} = ${fmtCredit(report.projectedCredits)} 学分，可酌情退选`
+                  : !report.passed
+                    ? ` · 已获 ${fmtCredit(report.earnedCredits)} / 含在修与已选 ${fmtCredit(report.projectedCredits)} 学分`
+                    : ''}
               </p>
             </div>
           </div>
 
-          <div className="flex items-baseline gap-1 tabular-nums">
-            <span className="font-serif text-2xl font-semibold text-text">
-              {fmtCredit(report.earnedCredits)}
-            </span>
-            <span className="text-sm text-text-faint">/ {req} 学分</span>
+          <div className="flex flex-col items-end tabular-nums">
+            <div className="flex items-baseline gap-1.5">
+              {hasPendingCredits ? (
+                <>
+                  <span className="text-sm text-text-muted">
+                    已获 {fmtCredit(report.earnedCredits)}
+                  </span>
+                  <span className="text-xs text-text-faint">→</span>
+                  <span
+                    className={cn(
+                      'font-serif text-2xl font-semibold',
+                      overflowCredits > 0
+                        ? 'text-[var(--cat-course)]'
+                        : 'text-text',
+                    )}
+                  >
+                    {fmtCredit(report.projectedCredits)}
+                  </span>
+                  <span className="text-sm text-text-faint">/ {req} 学分</span>
+                </>
+              ) : (
+                <>
+                  <span className="font-serif text-2xl font-semibold text-text">
+                    {fmtCredit(report.earnedCredits)}
+                  </span>
+                  <span className="text-sm text-text-faint">/ {req} 学分</span>
+                </>
+              )}
+            </div>
+            {hasPendingCredits && (
+              <span className="text-[11px] text-text-faint">
+                含在修与已选预计总学分
+              </span>
+            )}
           </div>
         </div>
 
-        {/* 四段进度条：已获得（绿）+ 这学期待考试（蓝）+ 下学期已选（紫）+ 未选/尚差（暖灰） */}
+        {/* 四段进度条：已获得（绿）+ 这学期待考试（蓝）+ 下学期已选（紫）+ 未选/尚差（暖灰），超出 24 时标出达标线 */}
         <div className="mt-4 space-y-2">
-          <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-bg-subtle">
-            {earnedPct > 0 && (
+          <div className="relative">
+            <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-bg-subtle">
+              {earnedPct > 0 && (
+                <div
+                  className="h-full transition-all"
+                  style={{ width: `${earnedPct}%`, background: 'var(--cat-tools)' }}
+                />
+              )}
+              {inProgressPct > 0 && (
+                <div
+                  className="h-full transition-all"
+                  style={{
+                    width: `${inProgressPct}%`,
+                    background: 'var(--cat-kaggle)',
+                  }}
+                />
+              )}
+              {upcomingPct > 0 && (
+                <div
+                  className="h-full transition-all"
+                  style={{
+                    width: `${upcomingPct}%`,
+                    background: 'var(--cat-recommend)',
+                  }}
+                />
+              )}
+              {missingPct > 0 && (
+                <div
+                  className="h-full transition-all"
+                  style={{
+                    width: `${missingPct}%`,
+                    background: 'var(--line-strong)',
+                  }}
+                />
+              )}
+            </div>
+            {overflowCredits > 0 && targetLinePct < 99 && (
               <div
-                className="h-full transition-all"
-                style={{ width: `${earnedPct}%`, background: 'var(--cat-tools)' }}
-              />
-            )}
-            {inProgressPct > 0 && (
-              <div
-                className="h-full transition-all"
-                style={{
-                  width: `${inProgressPct}%`,
-                  background: 'var(--cat-kaggle)',
-                }}
-              />
-            )}
-            {upcomingPct > 0 && (
-              <div
-                className="h-full transition-all"
-                style={{
-                  width: `${upcomingPct}%`,
-                  background: 'var(--cat-recommend)',
-                }}
-              />
-            )}
-            {missingPct > 0 && (
-              <div
-                className="h-full transition-all"
-                style={{
-                  width: `${missingPct}%`,
-                  background: 'var(--line-strong)',
-                }}
+                className="pointer-events-none absolute -top-1 h-4 w-0.5 rounded-full bg-text/70"
+                style={{ left: `${targetLinePct}%` }}
+                title={`达标线 ${req} 学分`}
               />
             )}
           </div>
@@ -345,7 +409,11 @@ export function MajorElectiveSection({
                 未选/尚差 {fmtCredit(report.projectedShortfallCredits)}
               </span>
             </span>
-            <span>目标 {req} 学分</span>
+            <span className="tabular-nums">
+              {overflowCredits > 0
+                ? `达标线 ${req} · 预计超出 +${fmtCredit(overflowCredits)} 学分`
+                : `目标 ${req} 学分`}
+            </span>
           </div>
         </div>
 
@@ -397,26 +465,48 @@ export function MajorElectiveSection({
             </p>
           </div>
           <div className="bg-bg px-3.5 py-2.5">
-            <p className="text-[11px] text-text-muted">未选 / 尚差</p>
-            <p
-              className={cn(
-                'mt-0.5 text-lg font-semibold tabular-nums',
-                report.projectedShortfallCredits > 0 || !report.crossProjectedPassed
-                  ? 'text-[var(--cat-course)]'
-                  : 'text-text-faint',
-              )}
-            >
-              {fmtCredit(report.projectedShortfallCredits)}
-            </p>
-            <p className="text-[11px] text-text-faint">
-              {!report.crossProjectedPassed
-                ? `含外学院交叉差 ${fmtCredit(crossShortfallCr)} 学分（${crossShortfallCnt} 门）`
-                : report.mandatoryMissingCourses.length > 0
-                  ? `缺 ${report.mandatoryMissingCourses.length} 门必选课`
-                  : report.projectedShortfallCredits > 0
-                    ? '仍需补选学分'
-                    : '已覆盖 24 学分与交叉要求'}
-            </p>
+            {report.projectedPassed && overflowCredits > 0 ? (
+              <>
+                <p className="text-[11px] text-text-muted">预计多选</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums text-[var(--cat-course)]">
+                  +{fmtCredit(overflowCredits)}
+                </p>
+                <p className="text-[11px] text-text-faint">
+                  共 {fmtCredit(report.projectedCredits)} / {req} 学分 · 可酌情退选
+                </p>
+              </>
+            ) : report.projectedPassed ? (
+              <>
+                <p className="text-[11px] text-text-muted">预计总计</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums text-[var(--cat-tools)]">
+                  {fmtCredit(report.projectedCredits)} / {req}
+                </p>
+                <p className="text-[11px] text-text-faint">
+                  刚好覆盖 24 学分与交叉要求
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-[11px] text-text-muted">未选 / 尚差</p>
+                <p
+                  className={cn(
+                    'mt-0.5 text-lg font-semibold tabular-nums',
+                    report.projectedShortfallCredits > 0 || !report.crossProjectedPassed
+                      ? 'text-[var(--cat-course)]'
+                      : 'text-text-faint',
+                  )}
+                >
+                  {fmtCredit(report.projectedShortfallCredits)}
+                </p>
+                <p className="text-[11px] text-text-faint">
+                  {!report.crossProjectedPassed
+                    ? `缺外学院交叉 ${fmtCredit(crossShortfallCr)} 学分（${crossShortfallCnt} 门）${overflowCredits > 0 ? ` · 总量已超 +${fmtCredit(overflowCredits)}` : ''}`
+                    : report.mandatoryMissingCourses.length > 0
+                      ? `缺 ${report.mandatoryMissingCourses.length} 门必选课`
+                      : '仍需补选学分'}
+                </p>
+              </>
+            )}
           </div>
         </div>
 
@@ -546,18 +636,51 @@ export function MajorElectiveSection({
 
       {/* 核对清单 + 附件3下载（对齐 RequirementChecklist 风格） */}
       <section className="rounded-lg border border-border bg-bg p-5">
-        <h2 className="mb-3 text-sm font-semibold text-text">
+        <h2 className="mb-3.5 text-sm font-semibold text-text">
           2024 / 2025 级计科专业选修核对清单
         </h2>
-        <ul className="space-y-2.5 text-sm">
-          <li className="flex flex-wrap items-center justify-between gap-3">
+        <ul className="divide-y divide-border/70 text-sm">
+          {/* 1. 总学分 ≥ 24 */}
+          <li className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0">
             <span className="flex items-center gap-2">
-              {report.passed ? (
+              {report.earnedCredits >= req ? (
                 <CheckCircle2
                   className="size-4 shrink-0 text-[var(--cat-tools)]"
                   aria-hidden
                 />
-              ) : report.projectedPassed ? (
+              ) : report.projectedCredits >= req ? (
+                <Clock
+                  className="size-4 shrink-0 text-[var(--cat-kaggle)]"
+                  aria-hidden
+                />
+              ) : (
+                <XCircle
+                  className="size-4 shrink-0 text-[var(--cat-research)]"
+                  aria-hidden
+                />
+              )}
+              <span className="text-text">专业选修总学分 ≥ {req} 学分</span>
+            </span>
+            <span className="shrink-0 text-xs tabular-nums text-text-muted">
+              已获 {fmtCredit(report.earnedCredits)} 学分
+              {report.projectedCredits > report.earnedCredits
+                ? ` · 预计 ${fmtCredit(report.projectedCredits)} 学分`
+                : ''}
+              {overflowCredits > 0
+                ? `（超出 ${fmtCredit(overflowCredits)} 学分）`
+                : ''}
+            </span>
+          </li>
+
+          {/* 2. 专业内选修 ≥ 20 */}
+          <li className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+            <span className="flex items-center gap-2">
+              {report.inMajorPassed ? (
+                <CheckCircle2
+                  className="size-4 shrink-0 text-[var(--cat-tools)]"
+                  aria-hidden
+                />
+              ) : report.inMajorProjectedPassed ? (
                 <Clock
                   className="size-4 shrink-0 text-[var(--cat-kaggle)]"
                   aria-hidden
@@ -569,19 +692,19 @@ export function MajorElectiveSection({
                 />
               )}
               <span className="text-text">
-                专业选修课程总学分 ≥ {req} 学分
+                专业内选修 ≥ {report.requiredInMajorMinCredits} 学分
               </span>
             </span>
             <span className="shrink-0 text-xs tabular-nums text-text-muted">
-              已获 {fmtCredit(report.earnedCredits)}
-              {report.projectedCredits > report.earnedCredits
-                ? ` · 含在修/已选 ${fmtCredit(report.projectedCredits)}`
-                : ''}{' '}
-              学分
+              已获 {fmtCredit(report.inMajorEarnedCredits)} 学分
+              {report.inMajorProjectedCredits > report.inMajorEarnedCredits
+                ? ` · 预计 ${fmtCredit(report.inMajorProjectedCredits)} 学分`
+                : ''}
             </span>
           </li>
 
-          <li className="space-y-1">
+          {/* 3. 必选课 8 门 */}
+          <li className="space-y-1 py-2.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <span className="flex items-center gap-2">
                 {report.mandatoryPassed ? (
@@ -601,15 +724,15 @@ export function MajorElectiveSection({
                   />
                 )}
                 <span className="text-text">
-                  专业选修中的必选课（进程表标 * 共 {report.mandatoryTotalCount}{' '}
-                  门 · {fmtCredit(report.mandatoryTotalCredits)} 学分）
+                  专业选修必选课（标 * 共 {report.mandatoryTotalCount} 门 ·{' '}
+                  {fmtCredit(report.mandatoryTotalCredits)} 学分）
                 </span>
               </span>
               <span className="shrink-0 text-xs tabular-nums text-text-muted">
-                已修 {report.mandatoryEarnedCount}/{report.mandatoryTotalCount}{' '}
+                已获 {report.mandatoryEarnedCount}/{report.mandatoryTotalCount}{' '}
                 门
                 {report.mandatoryInProgressCount > 0
-                  ? ` · 这学期待考 ${report.mandatoryInProgressCount} 门`
+                  ? ` · 本学期待考 ${report.mandatoryInProgressCount} 门`
                   : ''}
                 {report.mandatoryUpcomingCount > 0
                   ? ` · 下学期已选 ${report.mandatoryUpcomingCount} 门`
@@ -618,44 +741,44 @@ export function MajorElectiveSection({
             </div>
             {report.mandatoryMissingCourses.length > 0 && (
               <p className="pl-6 text-xs text-[var(--cat-research)]">
-                未修必选课：
+                未选必选课：
                 {report.mandatoryMissingCourses
-                  .map((c) => `${c.name}（${fmtCredit(c.credit)}学分）`)
+                  .map((c) => `${c.name}（${fmtCredit(c.credit)} 学分）`)
                   .join('、')}
               </p>
             )}
           </li>
 
-          <li className="flex flex-wrap items-center justify-between gap-3">
-            <span className="flex items-center gap-2">
-              <Info className="size-4 shrink-0 text-text-faint" aria-hidden />
-              <span className="text-text">
-                其中：专业内选修课不低于 {report.requiredInMajorMinCredits} 学分
-              </span>
-            </span>
-            <span className="shrink-0 text-xs text-text-faint">请手动核对</span>
-          </li>
-
-          <li className="flex flex-wrap items-center justify-between gap-3">
+          {/* 4. 外学院学科交叉 ≥ 4 学分且 ≥ 2 门 */}
+          <li className="flex flex-wrap items-center justify-between gap-3 py-2.5 last:pb-0">
             <span className="flex items-center gap-2">
               {report.crossPassed ? (
                 <CheckCircle2
                   className="size-4 shrink-0 text-[var(--cat-tools)]"
                   aria-hidden
                 />
+              ) : report.crossProjectedPassed ? (
+                <Clock
+                  className="size-4 shrink-0 text-[var(--cat-kaggle)]"
+                  aria-hidden
+                />
               ) : (
-                <Info className="size-4 shrink-0 text-text-faint" aria-hidden />
+                <XCircle
+                  className="size-4 shrink-0 text-[var(--cat-research)]"
+                  aria-hidden
+                />
               )}
               <span className="text-text">
-                其中：外学院学科交叉课 ≥ {report.requiredCrossMinCredits}{' '}
-                学分且 ≥ {report.requiredCrossMinCourses} 门（不含计算机学院课程）
+                外学院学科交叉 ≥ {report.requiredCrossMinCredits} 学分且 ≥{' '}
+                {report.requiredCrossMinCourses} 门（不含计算机学院）
               </span>
             </span>
             <span className="shrink-0 text-xs tabular-nums text-text-muted">
-              参考识别 {fmtCredit(report.crossEarnedCredits)} 学分（
+              已获 {fmtCredit(report.crossEarnedCredits)} 学分（
               {report.crossEarnedCount} 门）
-              {report.crossProjectedCredits > report.crossEarnedCredits
-                ? ` · 含在修/已选 ${fmtCredit(report.crossProjectedCredits)} 学分（${report.crossProjectedCount} 门）`
+              {report.crossProjectedCredits > report.crossEarnedCredits ||
+              report.crossProjectedCount > report.crossEarnedCount
+                ? ` · 预计 ${fmtCredit(report.crossProjectedCredits)} 学分（${report.crossProjectedCount} 门）`
                 : ''}
             </span>
           </li>
@@ -664,33 +787,54 @@ export function MajorElectiveSection({
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-bg-subtle px-3.5 py-2.5">
           <div className="space-y-0.5">
             <p className="text-xs font-medium text-text">
-              附件3：学科交叉课（跨专业选修课）课表（大三第一学期 · 供参考）
+              学科交叉课（跨专业选修课）课表 · 供选课参考
             </p>
             <p className="text-[11px] text-text-faint">
-              计科专业须选非计算机学院课程，在教务「选课(外年级/专业)」选课。
+              计科专业须选非计算机学院课程，在教务「选课(外年级/专业)」中选修。
             </p>
           </div>
-          <a
-            href={CROSS_DISCIPLINARY_XLSX_URL}
-            download={CROSS_DISCIPLINARY_XLSX_NAME}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-bg px-3 py-1.5 text-xs font-medium text-text transition-colors hover:bg-bg-hover"
-          >
-            <Download className="size-3.5" aria-hidden />
-            下载 Excel 课表
-          </a>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={CROSS_DISCIPLINARY_SPRING_XLSX_URL}
+              download={CROSS_DISCIPLINARY_SPRING_XLSX_NAME}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-text/20 bg-bg px-3 py-1.5 text-xs font-medium text-text transition-colors hover:bg-bg-hover"
+            >
+              <Download className="size-3.5" aria-hidden />
+              下载大三下课表（最新）
+            </a>
+            <a
+              href={CROSS_DISCIPLINARY_XLSX_URL}
+              download={CROSS_DISCIPLINARY_XLSX_NAME}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-bg px-3 py-1.5 text-xs font-medium text-text-muted transition-colors hover:bg-bg-hover hover:text-text"
+            >
+              <Download className="size-3.5" aria-hidden />
+              下载大三上课表
+            </a>
+          </div>
         </div>
 
-        <div className="mt-4 space-y-1.5 border-t border-border pt-3">
-          {report.advisoryNotes.map((n) => (
-            <p
-              key={n}
-              className="flex items-start gap-2 text-xs text-text-faint"
-            >
-              <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              <span>{n}</span>
-            </p>
-          ))}
-        </div>
+        <ul className="mt-4 space-y-1.5 border-t border-border pt-3 text-xs leading-relaxed text-text-faint">
+          {report.advisoryNotes.map((n) => {
+            const sep = n.indexOf('：')
+            const lead = sep > 0 ? n.slice(0, sep + 1) : ''
+            const body = sep > 0 ? n.slice(sep + 1) : n
+            return (
+              <li key={n} className="flex items-start gap-2">
+                <span className="mt-0.5 select-none text-text-faint" aria-hidden>
+                  ·
+                </span>
+                <span>
+                  {lead && (
+                    <strong className="font-medium text-text-muted">
+                      {lead}
+                    </strong>
+                  )}
+                  {body}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
       </section>
 
       {/* 可折叠：2024/2025 计科专业内选修进程表对照（20 门） */}

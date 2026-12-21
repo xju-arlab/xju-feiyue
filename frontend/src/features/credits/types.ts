@@ -243,6 +243,11 @@ export type MajorElectiveReport = {
   projectedPassed: boolean
   shortfallCredits: number
   projectedShortfallCredits: number
+  /** 专业内选修学分统计（排除外学院学科交叉课，要求 ≥ 20 学分）。 */
+  inMajorEarnedCredits: number
+  inMajorProjectedCredits: number
+  inMajorPassed: boolean
+  inMajorProjectedPassed: boolean
   /** 专业选修中的必选课（进程表蓝星 8 门 · 14 学分）核验。 */
   mandatoryTotalCount: number
   mandatoryTotalCredits: number
