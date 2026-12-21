@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { resolveAssetUrl } from '@/api/client'
@@ -46,7 +46,8 @@ export const ORDER_MODE_LABELS: Record<OrderMode, string> = {
   none: '全部不订',
 }
 
-export const CXG_SCRIPT_URL = '/feiyue-changxianggu.user.js?v=1.0.0'
+export const CXG_SCRIPT_VERSION = '1.0.1'
+export const CXG_SCRIPT_URL = `/feiyue-changxianggu.user.js?v=${CXG_SCRIPT_VERSION}`
 export const CXG_LOGIN_URL = 'https://www.changxianggu.com/squad_leader/index.html#/login'
 
 export function formatYuan(value: number | null | undefined): string {
@@ -161,6 +162,18 @@ declare global {
   }
 }
 
+function compareSemver(a: string, b: string): number {
+  const pa = a.split('.').map((n) => Number.parseInt(n, 10) || 0)
+  const pb = b.split('.').map((n) => Number.parseInt(n, 10) || 0)
+  const len = Math.max(pa.length, pb.length)
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] ?? 0
+    const db = pb[i] ?? 0
+    if (da !== db) return da - db
+  }
+  return 0
+}
+
 function readBridgeVersion(): string | null {
   if (typeof window === 'undefined') return null
   if (typeof window.__feiyueCxgBridgeVersion === 'string' && window.__feiyueCxgBridgeVersion) {
@@ -170,23 +183,151 @@ function readBridgeVersion(): string | null {
   return attr && attr.trim().length > 0 ? attr.trim() : null
 }
 
-export function useCxgBridgeVersion(): string | null {
+/**
+ * 实时探测畅想谷脚本安装状态：
+ * - 支持直接读取当前页面注入标志；
+ * - 用户点击「安装/更新脚本」后，通过隐藏同源探针 iframe（/cxg-probe.html）
+ *   触发脚本管理器向新文档注入，从而在不刷新当前页面的情况下实时热更新状态并同步登录态。
+ */
+export function useCxgBridge() {
   const [version, setVersion] = useState<string | null>(() => readBridgeVersion())
+  const [watching, setWatching] = useState(false)
+  const watchingRef = useRef(false)
+  const probeFrameRef = useRef<HTMLIFrameElement | null>(null)
+  const watchUntilRef = useRef(0)
 
-  useEffect(() => {
-    const check = () => {
-      const v = readBridgeVersion()
-      if (v) setVersion(v)
-    }
-    check()
-    const onReady = () => check()
-    window.addEventListener('feiyue:cxg-bridge-ready', onReady)
-    const t = window.setTimeout(check, 800)
-    return () => {
-      window.removeEventListener('feiyue:cxg-bridge-ready', onReady)
-      window.clearTimeout(t)
+  const isOutdated = version !== null && compareSemver(version, CXG_SCRIPT_VERSION) < 0
+
+  const cleanupProbe = useCallback(() => {
+    if (probeFrameRef.current) {
+      probeFrameRef.current.remove()
+      probeFrameRef.current = null
     }
   }, [])
 
-  return version
+  const applyVersion = useCallback(
+    (nextVersion: string) => {
+      const v = nextVersion.trim()
+      if (!v) return
+      window.__feiyueCxgBridgeReady = true
+      window.__feiyueCxgBridgeVersion = v
+      document.documentElement.setAttribute('data-feiyue-cxg-bridge', 'userscript')
+      document.documentElement.setAttribute('data-feiyue-cxg-bridge-version', v)
+
+      setVersion((prev) => {
+        const upgraded = prev !== v && compareSemver(v, CXG_SCRIPT_VERSION) >= 0
+        if (watchingRef.current && upgraded) {
+          toast.success(`已检测到畅想谷同步脚本 v${v}`)
+        }
+        return v
+      })
+
+      if (compareSemver(v, CXG_SCRIPT_VERSION) >= 0) {
+        watchingRef.current = false
+        setWatching(false)
+        cleanupProbe()
+      }
+    },
+    [cleanupProbe],
+  )
+
+  const probeOnce = useCallback(() => {
+    if (typeof document === 'undefined') return
+    const local = readBridgeVersion()
+    if (local && compareSemver(local, CXG_SCRIPT_VERSION) >= 0) {
+      applyVersion(local)
+      return
+    }
+    cleanupProbe()
+    const iframe = document.createElement('iframe')
+    iframe.setAttribute('aria-hidden', 'true')
+    iframe.tabIndex = -1
+    iframe.style.cssText =
+      'position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;border:0;left:-9999px;top:-9999px;'
+    iframe.src = `/cxg-probe.html?t=${Date.now()}`
+    probeFrameRef.current = iframe
+    document.body.appendChild(iframe)
+  }, [applyVersion, cleanupProbe])
+
+  const startWatching = useCallback(() => {
+    watchingRef.current = true
+    watchUntilRef.current = Date.now() + 120_000
+    setWatching(true)
+  }, [])
+
+  useEffect(() => {
+    const checkLocal = () => {
+      const v = readBridgeVersion()
+      if (v) applyVersion(v)
+    }
+    checkLocal()
+
+    const onReady = () => checkLocal()
+    const onMessage = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return
+      const data = ev.data as { type?: unknown; version?: unknown } | null
+      if (data?.type === 'feiyue:cxg-bridge-ready' && typeof data.version === 'string') {
+        applyVersion(data.version)
+      }
+    }
+
+    let bc: BroadcastChannel | null = null
+    if (typeof BroadcastChannel !== 'undefined') {
+      try {
+        bc = new BroadcastChannel('feiyue-cxg-bridge')
+        bc.onmessage = (ev: MessageEvent) => {
+          const data = ev.data as { type?: unknown; version?: unknown } | null
+          if (data?.type === 'feiyue:cxg-bridge-ready' && typeof data.version === 'string') {
+            applyVersion(data.version)
+          }
+        }
+      } catch {
+        bc = null
+      }
+    }
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'hidden') return
+      checkLocal()
+      const cur = readBridgeVersion()
+      if (watchingRef.current || !cur || compareSemver(cur, CXG_SCRIPT_VERSION) < 0) {
+        probeOnce()
+      }
+    }
+
+    window.addEventListener('feiyue:cxg-bridge-ready', onReady)
+    window.addEventListener('message', onMessage)
+    window.addEventListener('focus', onFocusOrVisible)
+    document.addEventListener('visibilitychange', onFocusOrVisible)
+
+    const initialTimer = window.setTimeout(() => {
+      if (!readBridgeVersion()) probeOnce()
+    }, 800)
+
+    const pollTimer = window.setInterval(() => {
+      if (!watchingRef.current) return
+      if (Date.now() > watchUntilRef.current) {
+        watchingRef.current = false
+        setWatching(false)
+        cleanupProbe()
+        return
+      }
+      if (document.visibilityState !== 'hidden') {
+        probeOnce()
+      }
+    }, 1800)
+
+    return () => {
+      window.removeEventListener('feiyue:cxg-bridge-ready', onReady)
+      window.removeEventListener('message', onMessage)
+      window.removeEventListener('focus', onFocusOrVisible)
+      document.removeEventListener('visibilitychange', onFocusOrVisible)
+      window.clearTimeout(initialTimer)
+      window.clearInterval(pollTimer)
+      bc?.close()
+      cleanupProbe()
+    }
+  }, [applyVersion, cleanupProbe, probeOnce])
+
+  return { version, isOutdated, watching, startWatching, probeOnce }
 }

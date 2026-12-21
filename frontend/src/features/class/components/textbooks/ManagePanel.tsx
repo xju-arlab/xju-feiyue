@@ -45,6 +45,8 @@ type Props = {
   onEditBook: (book: TextbookBook) => void
   onOpenBatchPrices: () => void
   onDeletedCampaign: () => void
+  syncWatching?: boolean | undefined
+  onOpenChangxianggu?: (() => void) | undefined
 }
 
 type MatrixFilter = 'all' | 'unresponded' | 'responded' | 'outside_cxg'
@@ -57,6 +59,8 @@ export function ManagePanel({
   onEditBook,
   onOpenBatchPrices,
   onDeletedCampaign,
+  syncWatching,
+  onOpenChangxianggu,
 }: Props) {
   const updateCampaignMut = useUpdateCampaign(campaign.id)
   const deleteCampaignMut = useDeleteCampaign()
@@ -130,6 +134,8 @@ export function ManagePanel({
       <ScriptCatBridgeCard
         cxgAccount={campaign.cxgAccount}
         cxgRosterCount={campaign.cxgRosterCount}
+        syncWatching={syncWatching}
+        onOpenChangxianggu={onOpenChangxianggu}
       />
 
       {/* Campaign Stage & Settings */}

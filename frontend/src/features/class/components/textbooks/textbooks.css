@@ -1536,7 +1536,7 @@
 
 .tb-bridge-main {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   min-width: 0;
   flex: 1;
@@ -1581,6 +1581,66 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+/* === Compact 3-Mode Bar === */
+
+.tb-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding: 12px 16px;
+}
+
+.tb-mode-bar-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tb-mode-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+}
+
+.tb-mode-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 14px;
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-text-muted);
+  transition:
+    background var(--transition),
+    color var(--transition),
+    box-shadow var(--transition);
+}
+
+.tb-mode-seg-btn:hover:not(:disabled) {
+  color: var(--color-text);
+}
+
+.tb-mode-seg-btn.is-active {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.tb-mode-seg-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* === Stage Stepper & Matrix === */

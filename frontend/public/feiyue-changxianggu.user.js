@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         飞跃 · 畅想谷教材同步助手
 // @namespace    https://feiyue.icthub.top/
-// @version      1.0.0
+// @version      1.0.1
 // @description  连接新疆大学「飞跃」班级空间与畅想谷教材征订平台：同步书单与封面到飞跃，拉取全班意愿并精准差异校验回填勾选（永不自动提交订单）。
 // @author       xju-feiyue
 // @match        https://www.changxianggu.com/squad_leader/*
@@ -27,9 +27,7 @@
 ;(function () {
   'use strict'
 
-  if (window.top !== window.self) return
-
-  var VERSION = '1.0.0'
+  var VERSION = '1.0.1'
   var HOST = location.hostname
   var DEFAULT_FEIYUE_ORIGIN = 'https://feiyue.icthub.top'
   var TOKEN_STORAGE_KEY = 'labnotes.auth.token'
@@ -44,11 +42,16 @@
     'localhost',
     '127.0.0.1',
   ]
+  var IS_FEIYUE = FEIYUE_HOSTS.indexOf(HOST) >= 0
+  var IS_PROBE_FRAME =
+    IS_FEIYUE && window.top !== window.self && location.pathname.indexOf('/cxg-probe.html') === 0
+
+  if (window.top !== window.self && !IS_PROBE_FRAME) return
 
   // =========================================================================
   // Part 1: 飞跃站点侧 —— 静默同步登录凭证 & 自报桥接版本号（不注入任何 UI）
   // =========================================================================
-  if (FEIYUE_HOSTS.indexOf(HOST) >= 0) {
+  if (IS_FEIYUE) {
     var pageWin = typeof unsafeWindow !== 'undefined' ? unsafeWindow : window
     try {
       window.__feiyueCxgBridgeReady = true
@@ -94,7 +97,29 @@
       }
     }
 
+    function broadcastBridgeReady() {
+      var payload = { type: 'feiyue:cxg-bridge-ready', version: VERSION }
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage(payload, location.origin)
+        }
+      } catch (_) {
+        // ignore cross-origin parent errors
+      }
+      try {
+        if (typeof BroadcastChannel !== 'undefined') {
+          var bc = new BroadcastChannel('feiyue-cxg-bridge')
+          bc.postMessage(payload)
+          bc.close()
+        }
+      } catch (_) {
+        // ignore BroadcastChannel errors
+      }
+    }
+
     syncFeiyueToken(false)
+    broadcastBridgeReady()
+    if (IS_PROBE_FRAME) return
     window.addEventListener('storage', function (e) {
       if (!e || e.key === null || e.key === TOKEN_STORAGE_KEY) {
         syncFeiyueToken(true)
@@ -1330,13 +1355,38 @@
         C.muted +
         ';font-size:18px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}',
       '.fy-cxg-close:hover{background:' + C.bgSubtle + ';color:' + C.text + '}',
-      '.fy-cxg-body{padding:12px 14px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:12px;font-size:13px;line-height:1.5}',
+      '.fy-cxg-body{padding:10px 14px 12px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:0;font-size:13px;line-height:1.5}',
       '.fy-cxg-card{border:1px solid ' +
         C.border +
-        ';border-radius:8px;padding:10px 12px;background:' +
+        ';border-radius:8px;padding:8px 10px;background:' +
         C.bg +
         '}',
-      '.fy-cxg-card.subtle{background:' + C.bgSubtle + '}',
+      '.fy-cxg-card.subtle{background:' + C.bgSubtle + ';margin-bottom:4px}',
+      '.fy-cxg-step{padding:11px 0;border-bottom:1px solid ' + C.border + '}',
+      '.fy-cxg-step:last-child{border-bottom:none;padding-bottom:2px}',
+      '.fy-cxg-step-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}',
+      '.fy-cxg-step-label{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:600;color:' +
+        C.text +
+        '}',
+      '.fy-cxg-step-num{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:999px;background:' +
+        C.bgSubtle +
+        ';border:1px solid ' +
+        C.borderStrong +
+        ';font-size:11px;font-weight:600;color:' +
+        C.muted +
+        '}',
+      '.fy-cxg-step-hint{font-size:11.5px;color:' + C.muted + ';white-space:nowrap}',
+      '.fy-cxg-sync-box{margin-top:8px;padding:8px 10px;border-radius:6px;background:' +
+        C.greenBg +
+        ';border:1px solid ' +
+        C.greenBorder +
+        ';display:flex;flex-direction:column;gap:3px}',
+      '.fy-cxg-sync-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:600;color:' +
+        C.green +
+        '}',
+      '.fy-cxg-sync-sub{font-size:11.5px;color:' +
+        C.muted +
+        ';overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.fy-cxg-conn{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}',
       '.fy-cxg-conn-left{display:flex;align-items:center;gap:7px;min-width:0}',
       '.fy-cxg-conn-host{color:' +
@@ -1357,13 +1407,20 @@
         C.text +
         ';font-size:13px;font-weight:600;cursor:pointer;transition:background .14s ease,border-color .14s ease,opacity .14s ease}',
       '.fy-cxg-btn:hover:not(:disabled){background:' + C.bgSubtle + '}',
-      '.fy-cxg-btn:disabled{opacity:.48;cursor:not-allowed}',
+      '.fy-cxg-btn:disabled{opacity:.55;cursor:not-allowed}',
       '.fy-cxg-btn.primary{background:' +
         C.green +
         ';border-color:' +
         C.green +
         ';color:#ffffff}',
       '.fy-cxg-btn.primary:hover:not(:disabled){background:#0c685b;border-color:#0c685b}',
+      '.fy-cxg-btn.primary:disabled{background:' +
+        C.bgSubtle +
+        ';border-color:' +
+        C.border +
+        ';color:' +
+        C.muted +
+        ';opacity:1}',
       '.fy-cxg-btn.sm{width:auto;padding:4px 9px;font-size:12px;font-weight:500}',
       '.fy-cxg-select{width:100%;padding:6px 8px;border-radius:6px;border:1px solid ' +
         C.borderStrong +
@@ -1466,9 +1523,9 @@
         C.border +
         ';background:' +
         C.bgSubtle +
-        ';font-size:11px;color:' +
+        ';font-size:11.5px;color:' +
         C.muted +
-        ';line-height:1.4;flex:none}',
+        ';line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}',
     ].join('\n')
 
     var style = document.createElement('style')
@@ -1613,14 +1670,9 @@
         }
         state.syncResult = {
           ok: true,
-          text:
-            '同步成功：已同步 ' +
-            bookCount +
-            ' 本教材与 ' +
-            rosterCount +
-            ' 名畅想谷学生名单（批次：' +
-            (detail && detail.title ? detail.title : '当前批次') +
-            '）。',
+          summary: '已同步 ' + bookCount + ' 本教材 · ' + rosterCount + ' 人',
+          subtitle: detail && detail.title ? detail.title : '当前批次',
+          text: '',
           detailUrl: getTextbooksPageUrl(),
         }
       })
@@ -1881,8 +1933,12 @@
 
     // 2. Action 1: 同步书单到飞跃
     var step1Children = [
-      el('div', { className: 'fy-cxg-sec-title' }, [
-        el('span', { text: '第一步 · 书单与名单同步' }),
+      el('div', { className: 'fy-cxg-step-hd' }, [
+        el('div', { className: 'fy-cxg-step-label' }, [
+          el('span', { className: 'fy-cxg-step-num fy-cxg-mono', text: '1' }),
+          el('span', { text: '同步书单' }),
+        ]),
+        el('span', { className: 'fy-cxg-step-hint', text: '书目 · 封面 · 名单' }),
       ]),
       el(
         'button',
@@ -1899,36 +1955,46 @@
     ]
 
     if (state.syncResult) {
-      var syncBannerChildren = [el('span', { text: state.syncResult.text })]
-      if (state.syncResult.ok && state.syncResult.detailUrl) {
-        syncBannerChildren.push(el('span', { text: ' ' }))
-        syncBannerChildren.push(
-          el('a', {
-            className: 'fy-cxg-link',
-            href: state.syncResult.detailUrl,
-            target: '_blank',
-            rel: 'noopener noreferrer',
-            text: '前往教材征订页 ↗',
+      if (state.syncResult.ok) {
+        step1Children.push(
+          el('div', { className: 'fy-cxg-sync-box' }, [
+            el('div', { className: 'fy-cxg-sync-top' }, [
+              el('span', { text: '✓ ' + (state.syncResult.summary || '同步成功') }),
+              state.syncResult.detailUrl
+                ? el('a', {
+                    className: 'fy-cxg-link',
+                    href: state.syncResult.detailUrl,
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                    text: '前往飞跃 ↗',
+                  })
+                : null,
+            ]),
+            state.syncResult.subtitle
+              ? el('div', { className: 'fy-cxg-sync-sub', text: state.syncResult.subtitle })
+              : null,
+          ])
+        )
+      } else {
+        step1Children.push(
+          el('div', {
+            className: 'fy-cxg-banner err',
+            style: { marginTop: '8px' },
+            text: state.syncResult.text,
           })
         )
       }
-      step1Children.push(
-        el(
-          'div',
-          {
-            className: 'fy-cxg-banner ' + (state.syncResult.ok ? 'ok' : 'err'),
-            style: { marginTop: '8px' },
-          },
-          syncBannerChildren
-        )
-      )
     }
-    bodyEl.appendChild(el('div', { className: 'fy-cxg-card' }, step1Children))
+    bodyEl.appendChild(el('div', { className: 'fy-cxg-step' }, step1Children))
 
     // 3. Action 2: 拉取意愿 & 差异校验
     var step2Children = [
-      el('div', { className: 'fy-cxg-sec-title' }, [
-        el('span', { text: '第二步 · 拉取意愿 & 差异校验' }),
+      el('div', { className: 'fy-cxg-step-hd' }, [
+        el('div', { className: 'fy-cxg-step-label' }, [
+          el('span', { className: 'fy-cxg-step-num fy-cxg-mono', text: '2' }),
+          el('span', { text: '差异校验' }),
+        ]),
+        el('span', { className: 'fy-cxg-step-hint', text: '对比飞跃意愿' }),
       ]),
     ]
 
@@ -1970,7 +2036,7 @@
         },
         state.busy === 'diff'
           ? [el('span', { className: 'fy-cxg-spin' }), el('span', { text: state.progressText || '拉取中…' })]
-          : [el('span', { text: '拉取意愿 & 差异校验' })]
+          : [el('span', { text: '拉取意愿并校验' })]
       )
     )
 
@@ -2159,19 +2225,26 @@
       step2Children.push(reportBox)
     }
 
-    bodyEl.appendChild(el('div', { className: 'fy-cxg-card' }, step2Children))
+    bodyEl.appendChild(el('div', { className: 'fy-cxg-step' }, step2Children))
 
     // 4. Action 3: 一键更新页面勾选
     var totalOps = state.diff ? state.diff.operations.length : 0
     var applyBtnText = !state.diff
-      ? '一键更新页面勾选（请先执行差异校验）'
+      ? '更新页面勾选'
       : totalOps > 0
-        ? '一键更新页面勾选（共 ' + totalOps + ' 处变更）'
-        : '一键复核页面勾选（当前已一致）'
+        ? '更新页面勾选 · ' + totalOps + ' 处变更'
+        : '复核页面勾选（已一致）'
 
     var step3Children = [
-      el('div', { className: 'fy-cxg-sec-title' }, [
-        el('span', { text: '第三步 · 应用勾选 & 自动复核' }),
+      el('div', { className: 'fy-cxg-step-hd' }, [
+        el('div', { className: 'fy-cxg-step-label' }, [
+          el('span', { className: 'fy-cxg-step-num fy-cxg-mono', text: '3' }),
+          el('span', { text: '写入勾选' }),
+        ]),
+        el('span', {
+          className: 'fy-cxg-step-hint',
+          text: state.diff ? (totalOps > 0 ? totalOps + ' 处待更新' : '无需变更') : '请先完成校验',
+        }),
       ]),
       el(
         'button',
@@ -2217,7 +2290,7 @@
       )
     }
 
-    bodyEl.appendChild(el('div', { className: 'fy-cxg-card' }, step3Children))
+    bodyEl.appendChild(el('div', { className: 'fy-cxg-step' }, step3Children))
   }
 
   function toggleDrawer(forceOpen) {
@@ -2283,7 +2356,7 @@
       bodyEl,
       el('div', {
         className: 'fy-cxg-ft',
-        text: '安全约定：助手仅同步书单与回填页面勾选，绝不会自动点击「订单提交」或「不需教材」。',
+        text: '仅同步页面勾选，不自动提交订单',
       }),
     ])
 

@@ -49,7 +49,6 @@ export function BookCoverThumb({
         onPreview({
           url,
           title: book.title,
-          subtitle: [book.courseName, book.edition].filter(Boolean).join(' · '),
           badge: badgeText,
           downloadName: `${book.title}-封面.jpg`,
         })

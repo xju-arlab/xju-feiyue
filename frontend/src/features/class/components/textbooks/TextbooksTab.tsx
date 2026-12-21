@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   BookOpen,
   ClipboardList,
@@ -7,6 +7,7 @@ import {
   Receipt,
   Settings2,
 } from 'lucide-react'
+import { toast } from 'sonner'
 
 import { EmptyState } from '@/components/common/EmptyState'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -34,12 +35,18 @@ function defaultViewForStage(stage: CampaignStage): SubView {
 }
 
 export function TextbooksTab() {
+  const [syncWatching, setSyncWatching] = useState(false)
+  const syncBaselineRef = useRef<string | null>(null)
+  const syncDeadlineRef = useRef(0)
+
+  const watchInterval = syncWatching ? 2500 : false
+
   const {
     data: listData,
     isPending: listPending,
     isError: listError,
     refetch: refetchList,
-  } = useTextbookCampaigns()
+  } = useTextbookCampaigns({ refetchInterval: watchInterval })
 
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [subView, setSubView] = useState<SubView>('selection')
@@ -67,7 +74,50 @@ export function TextbooksTab() {
     isPending: detailPending,
     isError: detailError,
     refetch: refetchDetail,
-  } = useTextbookCampaign(activeId)
+  } = useTextbookCampaign(activeId, { refetchInterval: watchInterval })
+
+  const campaignsFingerprint = campaigns
+    .map((c) => `${c.id}:${c.bookCount}:${c.updatedAt}`)
+    .join('|')
+
+  const startSyncWatch = useCallback(() => {
+    syncBaselineRef.current = campaignsFingerprint
+    syncDeadlineRef.current = Date.now() + 180_000
+    setSyncWatching(true)
+  }, [campaignsFingerprint])
+
+  useEffect(() => {
+    if (!syncWatching) return
+    if (
+      syncBaselineRef.current !== null &&
+      campaignsFingerprint !== syncBaselineRef.current &&
+      campaigns.length > 0
+    ) {
+      syncBaselineRef.current = campaignsFingerprint
+      setSyncWatching(false)
+      const latest = campaigns[0]
+      if (latest) setSelectedId(latest.id)
+      toast.success('已热同步畅想谷最新征订书单')
+      return
+    }
+    const checkTimeout = window.setInterval(() => {
+      if (Date.now() > syncDeadlineRef.current) {
+        setSyncWatching(false)
+      }
+    }, 5000)
+    const onReturn = () => {
+      if (document.visibilityState === 'hidden') return
+      void refetchList()
+      if (activeId) void refetchDetail()
+    }
+    window.addEventListener('focus', onReturn)
+    document.addEventListener('visibilitychange', onReturn)
+    return () => {
+      window.clearInterval(checkTimeout)
+      window.removeEventListener('focus', onReturn)
+      document.removeEventListener('visibilitychange', onReturn)
+    }
+  }, [syncWatching, campaignsFingerprint, campaigns, activeId, refetchList, refetchDetail])
 
   // Set smart default sub-tab once when switching campaign
   useEffect(() => {
@@ -114,7 +164,10 @@ export function TextbooksTab() {
 
         {canManage && (
           <div className="tb-mb-4">
-            <ScriptCatBridgeCard />
+            <ScriptCatBridgeCard
+              syncWatching={syncWatching}
+              onOpenChangxianggu={startSyncWatch}
+            />
           </div>
         )}
 
@@ -281,6 +334,8 @@ export function TextbooksTab() {
           onEditBook={(book) => setEditingBook(book)}
           onOpenBatchPrices={() => setBatchPricesOpen(true)}
           onDeletedCampaign={() => setSelectedId(null)}
+          syncWatching={syncWatching}
+          onOpenChangxianggu={startSyncWatch}
         />
       )}
 

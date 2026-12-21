@@ -135,7 +135,15 @@ export function PickupPanel({ campaign, onPreview }: Props) {
                     </div>
                     <h3 className="tb-book-title">{book.title}</h3>
                     <p className="tb-cell-sub">
-                      {[book.courseName, book.edition, book.publisher].filter(Boolean).join(' · ')}
+                      {[
+                        book.courseName,
+                        book.edition && /^\d+$/.test(book.edition.trim())
+                          ? `第${book.edition.trim()}版`
+                          : book.edition,
+                        book.publisher,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
                     </p>
                     {book.isbn && <p className="tb-cell-sub tb-mono">ISBN {book.isbn}</p>}
                     {book.editionChangeNote && (
@@ -207,7 +215,13 @@ export function PickupPanel({ campaign, onPreview }: Props) {
                           <div className="tb-cell-title">{book.title}</div>
                           <div className="tb-cell-sub">
                             {book.courseName}
-                            {book.edition ? ` · ${book.edition}` : ''}
+                            {book.edition
+                              ? ` · ${
+                                  /^\d+$/.test(book.edition.trim())
+                                    ? `第${book.edition.trim()}版`
+                                    : book.edition
+                                }`
+                              : ''}
                           </div>
                         </td>
                         <td className="tb-mono">{book.selectedCount}</td>

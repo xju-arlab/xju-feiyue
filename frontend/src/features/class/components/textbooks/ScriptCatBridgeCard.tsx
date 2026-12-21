@@ -1,40 +1,62 @@
-import { CheckCircle2, Download, ExternalLink, Plug } from 'lucide-react'
+import { CheckCircle2, Download, ExternalLink, Loader2, Plug } from 'lucide-react'
 
-import { CXG_LOGIN_URL, CXG_SCRIPT_URL, useCxgBridgeVersion } from './helpers'
+import { CXG_LOGIN_URL, CXG_SCRIPT_URL, CXG_SCRIPT_VERSION, useCxgBridge } from './helpers'
 
 type Props = {
   cxgAccount?: string | null | undefined
   cxgRosterCount?: number | undefined
+  syncWatching?: boolean | undefined
+  onOpenChangxianggu?: (() => void) | undefined
 }
 
-export function ScriptCatBridgeCard({ cxgAccount, cxgRosterCount = 0 }: Props) {
-  const version = useCxgBridgeVersion()
+export function ScriptCatBridgeCard({
+  cxgAccount,
+  cxgRosterCount = 0,
+  syncWatching = false,
+  onOpenChangxianggu,
+}: Props) {
+  const { version, isOutdated, watching, startWatching } = useCxgBridge()
+  const isReady = Boolean(version && !isOutdated)
 
   return (
     <section className="tb-card tb-bridge-card" aria-label="畅想谷同步脚本状态">
       <div className="tb-bridge-main">
         <div className="tb-bridge-icon" aria-hidden>
-          {version ? <CheckCircle2 size={18} /> : <Plug size={18} />}
+          {isReady ? (
+            <CheckCircle2 size={18} />
+          ) : watching ? (
+            <Loader2 size={18} className="animate-spin" />
+          ) : (
+            <Plug size={18} />
+          )}
         </div>
         <div className="tb-bridge-info">
           <div className="tb-bridge-title-row">
             <strong>畅想谷教材同步脚本（ScriptCat / Tampermonkey）</strong>
-            {version ? (
+            {isReady ? (
               <span className="tb-tag tb-tag-green tb-mono">已安装 v{version}</span>
+            ) : watching ? (
+              <span className="tb-tag tb-tag-blue">等待安装确认…</span>
+            ) : isOutdated ? (
+              <span className="tb-tag tb-tag-amber tb-mono">
+                当前 v{version} · 可更新 v{CXG_SCRIPT_VERSION}
+              </span>
             ) : (
               <span className="tb-tag tb-tag-muted">未检测到插件</span>
             )}
-          </div>
-          <p className="tb-bridge-desc">
-            安装脚本后，在畅想谷班长端页面可一键将书单、官方封面、样章与名单同步到飞跃，并自动核对回填同学选书勾选。
+            {syncWatching && (
+              <span className="tb-tag tb-tag-blue">
+                <Loader2 size={11} className="animate-spin" aria-hidden />
+                监听同步中…
+              </span>
+            )}
             {cxgAccount ? (
-              <span className="tb-bridge-sync-meta">
-                {' '}
-                · 已关联账号 <code className="tb-mono">{cxgAccount}</code>
-                {cxgRosterCount > 0 ? `（畅想谷名单 ${cxgRosterCount} 人）` : ''}
+              <span className="tb-tag tb-tag-muted tb-mono">
+                {cxgAccount}
+                {cxgRosterCount > 0 ? ` · ${cxgRosterCount}人` : ''}
               </span>
             ) : null}
-          </p>
+          </div>
         </div>
       </div>
 
@@ -44,15 +66,17 @@ export function ScriptCatBridgeCard({ cxgAccount, cxgRosterCount = 0 }: Props) {
           target="_blank"
           rel="noopener noreferrer"
           className="tb-btn tb-btn-sm"
+          onClick={startWatching}
         >
           <Download size={13} aria-hidden />
-          {version ? '更新脚本' : '安装同步脚本'}
+          {version ? (isOutdated ? `更新至 v${CXG_SCRIPT_VERSION}` : '重装 / 更新脚本') : '安装同步脚本'}
         </a>
         <a
           href={CXG_LOGIN_URL}
           target="_blank"
           rel="noopener noreferrer"
           className="tb-btn tb-btn-sm tb-btn-primary"
+          onClick={() => onOpenChangxianggu?.()}
         >
           <ExternalLink size={13} aria-hidden />
           打开畅想谷班长端

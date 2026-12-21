@@ -40,22 +40,30 @@ export const textbookKeys = {
     ['class', 'textbooks', 'detail', sid, id] as const,
 }
 
-export function useTextbookCampaigns() {
+type WatchOptions = {
+  refetchInterval?: number | false
+}
+
+export function useTextbookCampaigns(opts?: WatchOptions) {
   const sid = useAuthStore((s) => s.user?.sid)
   return useQuery({
     queryKey: textbookKeys.list(sid),
     queryFn: listTextbookCampaigns,
-    staleTime: 30_000,
+    staleTime: opts?.refetchInterval ? 0 : 30_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: opts?.refetchInterval ?? false,
   })
 }
 
-export function useTextbookCampaign(campaignId: string | null) {
+export function useTextbookCampaign(campaignId: string | null, opts?: WatchOptions) {
   const sid = useAuthStore((s) => s.user?.sid)
   return useQuery({
     queryKey: textbookKeys.detail(sid, campaignId),
     queryFn: () => getTextbookCampaign(campaignId!),
     enabled: Boolean(campaignId),
-    staleTime: 15_000,
+    staleTime: opts?.refetchInterval ? 0 : 15_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: opts?.refetchInterval ?? false,
   })
 }
 
