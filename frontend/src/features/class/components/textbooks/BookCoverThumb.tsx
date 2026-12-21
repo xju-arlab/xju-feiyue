@@ -45,14 +45,15 @@ export function BookCoverThumb({
     <button
       type="button"
       className={`tb-cover-thumb tb-cover-${size} tb-cover-btn`}
-      onClick={() =>
+      onClick={(e) => {
+        e.stopPropagation()
         onPreview({
           url,
           title: book.title,
           badge: badgeText,
           downloadName: `${book.title}-封面.jpg`,
         })
-      }
+      }}
       title={`查看大图（${badgeText}）`}
       aria-label={`查看 ${book.title} 封面大图`}
     >

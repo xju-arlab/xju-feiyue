@@ -39,6 +39,16 @@ const MODES: readonly { value: OrderMode; label: string }[] = [
   { value: 'none', label: '全部不订' },
 ]
 
+function cleanCourseName(name: string): string {
+  return name.replace(/\s*[（(]\s*(必修|选修|限选|任选)\s*[)）]\s*$/u, '').trim() || name
+}
+
+function formatEdition(edition: string): string {
+  const trimmed = edition.trim()
+  if (!trimmed) return ''
+  return /^\d+$/.test(trimmed) ? `第${trimmed}版` : trimmed
+}
+
 export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
   const { myOrder, books, isLockedForStudent, canManage } = campaign
   const putOrder = usePutMyOrder(campaign.id)
@@ -230,29 +240,42 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
             const checked = isBookChecked(book.id)
             const isRequiredCourse = book.courseType.includes('必')
             const noDiscount = book.discountRate >= 0.999
-            const checkboxDisabled = isLockedForStudent || book.mandatory
+            const cardDisabled = isLockedForStudent || book.mandatory
+            const displayCourse = cleanCourseName(book.courseName)
+            const displayEdition = formatEdition(book.edition)
+            const pubParts = [book.author, book.publisher].filter(Boolean)
 
             return (
               <article
                 key={book.id}
-                className={`tb-card tb-book-card ${checked ? 'is-selected' : 'is-unselected'}`}
+                role="checkbox"
+                aria-checked={checked}
+                aria-disabled={cardDisabled || undefined}
+                tabIndex={cardDisabled ? -1 : 0}
+                className={`tb-card tb-book-card ${checked ? 'is-selected' : 'is-unselected'} ${
+                  cardDisabled ? 'is-disabled' : ''
+                }`}
+                onClick={() => {
+                  if (!cardDisabled) handleToggleBook(book.id)
+                }}
+                onKeyDown={(e) => {
+                  if (cardDisabled) return
+                  if (e.key === ' ' || e.key === 'Enter') {
+                    e.preventDefault()
+                    handleToggleBook(book.id)
+                  }
+                }}
               >
-                <div className="tb-book-check-col">
-                  <input
-                    type="checkbox"
-                    className="tb-checkbox"
-                    checked={checked}
-                    disabled={checkboxDisabled}
-                    onChange={() => handleToggleBook(book.id)}
-                    aria-label={`选择教材 ${book.title}`}
-                  />
-                </div>
-
                 <BookCoverThumb book={book} size="md" onPreview={onPreview} />
 
                 <div className="tb-book-body">
+                  <div className="tb-book-title-row">
+                    <h3 className="tb-book-title">{book.title}</h3>
+                    {displayEdition && <span className="tb-book-edition">{displayEdition}</span>}
+                  </div>
+
                   <div className="tb-book-course-row">
-                    <span className="tb-course-name">{book.courseName}</span>
+                    <span className="tb-course-name">{displayCourse}</span>
                     <span
                       className={`tb-tag ${isRequiredCourse ? 'tb-tag-amber' : 'tb-tag-blue'}`}
                     >
@@ -261,34 +284,25 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
                     {book.mandatory && (
                       <span className="tb-tag tb-tag-red">
                         <Lock size={11} aria-hidden />
-                        必选·统一订购
+                        必选
                       </span>
                     )}
-                    {book.teacher && <span className="tb-book-teacher">任课：{book.teacher}</span>}
+                    {book.teacher && <span className="tb-book-teacher">{book.teacher}</span>}
                   </div>
 
-                  <h3 className="tb-book-title">
-                    {book.title}
-                    {book.edition && (
-                      <span className="tb-book-edition">
-                        {/^\d+$/.test(book.edition.trim())
-                          ? `第${book.edition.trim()}版`
-                          : book.edition}
-                      </span>
-                    )}
-                  </h3>
-
                   <div className="tb-book-meta">
-                    {book.author && <span>作者：{book.author}</span>}
-                    {book.publisher && <span>出版社：{book.publisher}</span>}
+                    {pubParts.length > 0 && <span>{pubParts.join(' · ')}</span>}
                     {book.isbn && (
                       <button
                         type="button"
                         className="tb-isbn-btn tb-mono"
-                        onClick={() => void copyText(book.isbn, `已复制 ISBN：${book.isbn}`)}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          void copyText(book.isbn, `已复制 ISBN：${book.isbn}`)
+                        }}
                         title="点击复制 ISBN"
                       >
-                        ISBN {book.isbn}
+                        {book.isbn}
                         <Copy size={11} aria-hidden />
                       </button>
                     )}
@@ -298,9 +312,10 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="tb-sample-link"
+                        onClick={(e) => e.stopPropagation()}
                       >
                         <FileText size={12} aria-hidden />
-                        查看样章 PDF
+                        样章
                       </a>
                     )}
                   </div>
@@ -313,40 +328,51 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
                   )}
                 </div>
 
-                <div className="tb-book-price-col">
+                <div className="tb-book-aside">
+                  <div className="tb-book-check-wrap" aria-hidden>
+                    <span
+                      className={`tb-book-check-dot ${checked ? 'is-checked' : ''} ${
+                        book.mandatory ? 'is-locked' : ''
+                      }`}
+                    >
+                      {book.mandatory ? (
+                        <Lock size={11} strokeWidth={2.2} />
+                      ) : checked ? (
+                        <Check size={12} strokeWidth={2.6} />
+                      ) : null}
+                    </span>
+                  </div>
+
                   {book.finalPrice !== null ? (
                     <div className="tb-price-box">
-                      <span className="tb-price-label tb-text-green">实结单价</span>
                       <strong className="tb-price-main tb-text-green tb-mono">
                         {formatYuan(book.finalPrice)}
                       </strong>
-                      {book.estimatedPrice > 0 && (
-                        <span className="tb-price-sub tb-mono">
-                          原估 {formatYuan(book.estimatedPrice)}
-                        </span>
-                      )}
+                      <span className="tb-price-sub tb-mono">
+                        实结{book.estimatedPrice > 0 ? ` · 估 ${formatYuan(book.estimatedPrice)}` : ''}
+                      </span>
                     </div>
                   ) : book.estimatedPrice === 0 ? (
                     <div className="tb-price-box">
-                      <span className="tb-tag tb-tag-amber">暂未定价（非免费）</span>
-                      <span className="tb-price-sub">发书后按实价结算</span>
+                      <span className="tb-tag tb-tag-amber">暂未定价</span>
+                      <span className="tb-price-sub">非免费 · 实价结算</span>
                     </div>
                   ) : (
                     <div className="tb-price-box">
-                      <span className="tb-price-sub tb-mono">
-                        估定价 {formatYuan(book.estimatedPrice)}
-                      </span>
                       <strong className="tb-price-main tb-mono">
                         {formatYuan(book.estimatedDiscountedPrice)}
                       </strong>
-                      <span className={`tb-tag ${noDiscount ? 'tb-tag-muted' : 'tb-tag-green'}`}>
-                        {noDiscount ? '无折扣' : `约 ${formatDiscountLabel(book.discountRate)}`}
+                      <span className="tb-price-sub tb-mono">
+                        估 {formatYuan(book.estimatedPrice)} ·{' '}
+                        <span className={noDiscount ? '' : 'tb-text-green'}>
+                          {noDiscount ? '无折扣' : formatDiscountLabel(book.discountRate)}
+                        </span>
                       </span>
                     </div>
                   )}
 
                   {canManage && (
-                    <div className="tb-book-manage-mini">
+                    <div className="tb-book-manage-mini" onClick={(e) => e.stopPropagation()}>
                       <span className="tb-mono tb-muted">已订 {book.selectedCount} 人</span>
                       {onEditBook && (
                         <button
@@ -354,7 +380,10 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
                           className="tb-icon-btn"
                           title="编辑教材"
                           aria-label={`编辑 ${book.title}`}
-                          onClick={() => onEditBook(book)}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            onEditBook(book)
+                          }}
                         >
                           <Pencil size={13} />
                         </button>
@@ -365,7 +394,8 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
                         title="删除教材"
                         aria-label={`删除 ${book.title}`}
                         disabled={deleteBookMut.isPending}
-                        onClick={() => {
+                        onClick={(e) => {
+                          e.stopPropagation()
                           if (window.confirm(`确认删除教材《${book.title}》吗？`)) {
                             deleteBookMut.mutate(book.id)
                           }
