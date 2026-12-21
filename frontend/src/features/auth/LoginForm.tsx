@@ -46,7 +46,7 @@ export function LoginForm() {
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : '登录失败，请稍后再试'
       toast.error(msg)
-      setError('password', { type: 'server', message: msg })
+      setError(msg.includes('学号') ? 'sid' : 'password', { type: 'server', message: msg })
     }
   })
 

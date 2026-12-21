@@ -33,7 +33,7 @@ async def test_login_wrong_password(client: AsyncClient, demo_user: User) -> Non
         json={"sid": "20211010001", "password": "wrong"},
     )
     assert r.status_code == 401
-    assert r.json() == {"detail": "学号或密码不正确"}
+    assert r.json() == {"detail": "密码不正确"}
 
 
 async def test_login_unknown_sid(client: AsyncClient, demo_user: User) -> None:
@@ -42,7 +42,7 @@ async def test_login_unknown_sid(client: AsyncClient, demo_user: User) -> None:
         json={"sid": "99999999999", "password": "123456"},
     )
     assert r.status_code == 401
-    assert r.json() == {"detail": "学号或密码不正确"}
+    assert r.json() == {"detail": "学号未导入"}
 
 
 async def test_login_invalid_sid_format(client: AsyncClient) -> None:

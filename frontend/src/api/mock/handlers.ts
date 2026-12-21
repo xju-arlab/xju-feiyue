@@ -30,8 +30,11 @@ const FAKE_USER = {
 
 registerMock('POST', '/auth/login', async (req: MockReq) => {
   const body = req.body as { sid?: string; password?: string } | undefined
-  if (!body || body.sid !== VALID_SID || body.password !== VALID_PASSWORD) {
-    throw new ApiError('学号或密码不正确', 401, req.path)
+  if (!body || body.sid !== VALID_SID) {
+    throw new ApiError('学号未导入', 401, req.path)
+  }
+  if (body.password !== VALID_PASSWORD) {
+    throw new ApiError('密码不正确', 401, req.path)
   }
   return {
     user: FAKE_USER,

@@ -72,8 +72,10 @@ async def login(
 ) -> LoginOut:
     stmt = select(User).where(User.sid == body.sid)
     user = (await db.execute(stmt)).scalar_one_or_none()
-    if not user or not verify_password(body.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="学号或密码不正确")
+    if not user:
+        raise HTTPException(status_code=401, detail="学号未导入")
+    if not verify_password(body.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="密码不正确")
     token = create_access_token(user.sid)
     ua = (request.headers.get("user-agent") or "")[:500] or None
     db.add(LoginEvent(user_sid=user.sid, ip=client_ip(request), user_agent=ua))
