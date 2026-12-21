@@ -20,10 +20,12 @@ export function BookCoverThumb({
 }: Props) {
   const { url, thumbUrl, isActual } = resolveBookCover(book)
   const [useFullFallback, setUseFullFallback] = useState(false)
+  const [loaded, setLoaded] = useState(false)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     setUseFullFallback(false)
+    setLoaded(false)
     setFailed(false)
   }, [url, thumbUrl])
 
@@ -47,11 +49,12 @@ export function BookCoverThumb({
   return (
     <button
       type="button"
-      className={`tb-cover-thumb tb-cover-${size} tb-cover-btn`}
+      className={`tb-cover-thumb tb-cover-${size} tb-cover-btn ${loaded ? '' : 'is-loading'}`}
       onClick={(e) => {
         e.stopPropagation()
         onPreview({
           url,
+          thumbUrl: thumbUrl ?? undefined,
           title: book.title,
           badge: badgeText,
           downloadName: `${book.title}-封面.webp`,
@@ -65,6 +68,7 @@ export function BookCoverThumb({
         alt={book.title}
         loading="lazy"
         decoding="async"
+        onLoad={() => setLoaded(true)}
         onError={() => {
           if (!useFullFallback && thumbUrl && thumbUrl !== url) {
             setUseFullFallback(true)
@@ -72,7 +76,7 @@ export function BookCoverThumb({
             setFailed(true)
           }
         }}
-        className="tb-cover-img"
+        className={`tb-cover-img ${loaded ? 'is-loaded' : ''}`}
       />
       <span className="tb-cover-zoom" aria-hidden>
         <ZoomIn size={13} />

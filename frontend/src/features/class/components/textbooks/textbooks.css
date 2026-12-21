@@ -591,11 +591,37 @@
   display: block;
 }
 
+@keyframes tb-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.tb-cover-btn.is-loading {
+  background: linear-gradient(
+    90deg,
+    var(--color-bg-subtle) 25%,
+    #efeee9 50%,
+    var(--color-bg-subtle) 75%
+  );
+  background-size: 200% 100%;
+  animation: tb-shimmer 1.3s ease-in-out infinite;
+}
+
 .tb-cover-img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.tb-cover-img.is-loaded {
+  opacity: 1;
 }
 
 .tb-cover-zoom {
@@ -2091,21 +2117,77 @@
 }
 
 .tb-lightbox-stage {
+  position: relative;
   display: grid;
   place-items: center;
+  min-height: 360px;
+  height: min(60dvh, 500px);
   background: var(--color-bg-subtle);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   padding: 12px;
-  overflow: auto;
-  max-height: 68dvh;
+  overflow: hidden;
+}
+
+.tb-lightbox-loader {
+  position: absolute;
+  inset: 12px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.tb-lightbox-skeleton {
+  width: min(260px, 70%);
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    var(--color-border) 25%,
+    #f5f4f0 50%,
+    var(--color-border) 75%
+  );
+  background-size: 200% 100%;
+  animation: tb-shimmer 1.3s ease-in-out infinite;
+}
+
+.tb-lightbox-preview-blur {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  filter: blur(8px);
+  transform: scale(1.02);
+  opacity: 0.72;
+}
+
+.tb-lightbox-spinner {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  box-shadow: 0 2px 8px rgba(15, 15, 15, 0.08);
 }
 
 .tb-lightbox-img {
+  position: relative;
+  z-index: 1;
   max-width: 100%;
-  max-height: 62dvh;
+  max-height: 100%;
   object-fit: contain;
   border-radius: 4px;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+
+.tb-lightbox-img.is-loaded {
+  opacity: 1;
 }
 
 .tb-lightbox-foot {
