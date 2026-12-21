@@ -14,6 +14,7 @@ import { ClassNavbar } from './components/ClassNavbar'
 import { GroupsTab } from './components/groups/GroupsTab'
 import { MembersTab } from './components/MembersTab'
 import { RollcallTab } from './components/rollcall/RollcallTab'
+import { TextbooksTab } from './components/textbooks/TextbooksTab'
 import { useClassMe } from './hooks/useClass'
 
 /** 班级空间以概览为入口。小组列表和组内空间保留独立地址。 */
@@ -68,7 +69,7 @@ export function ClassPage() {
 
   return (
     <ClassLayout>
-      {tab !== 'homeworks' && (
+      {tab !== 'homeworks' && tab !== 'textbooks' && (
         <header className="class-page-heading">
           <h1>{sectionTitle ?? me.classFullName}</h1>
           <div className="class-page-meta">
@@ -83,6 +84,8 @@ export function ClassPage() {
           key={`${sid}:${me.classFullName}`}
           className={me.classShortName || me.classFullName}
         />
+      ) : tab === 'textbooks' ? (
+        <TextbooksTab key={`${sid}:${me.classFullName}`} />
       ) : tab === 'rollcall' ? (
         <RollcallTab isCommittee={me.isClassCommittee} />
       ) : tab === 'members' ? (

@@ -11,6 +11,8 @@ export const classKeys = {
   joinRequests: (gid: string) => ['class', 'group', gid, 'join-requests'] as const,
   files: (gid: string) => ['class', 'group', gid, 'files'] as const,
   tasks: (gid: string) => ['class', 'group', gid, 'tasks'] as const,
+  textbooks: ['class', 'textbooks'] as const,
+  textbookCampaign: (id: string | null) => ['class', 'textbooks', 'detail', id] as const,
 }
 
 export function errMsg(e: unknown, fallback: string): string {

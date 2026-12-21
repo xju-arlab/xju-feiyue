@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
+  BookOpen,
   ChevronRight,
   ClipboardCheck,
   GraduationCap,
@@ -26,6 +27,7 @@ import '../class-space.css'
 const SECTIONS = [
   { key: 'overview', label: '概览', to: '/class?tab=overview', icon: LayoutGrid },
   { key: 'homeworks', label: '作业', to: '/class?tab=homeworks', icon: Inbox },
+  { key: 'textbooks', label: '教材', to: '/class?tab=textbooks', icon: BookOpen },
   { key: 'rollcall', label: '点名', to: '/class?tab=rollcall', icon: ClipboardCheck },
   { key: 'members', label: '成员', to: '/class?tab=members', icon: Users },
   { key: 'groups', label: '小组', to: '/class?tab=groups', icon: UsersRound },

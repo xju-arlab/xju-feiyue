@@ -32,6 +32,7 @@ from app.routes import (
     notes,
     reports,
     schools,
+    textbooks,
     transcript,
     uploads,
 )
@@ -190,6 +191,7 @@ app.include_router(transcript.router)
 app.include_router(classes.router)
 app.include_router(groups.router)
 app.include_router(homeworks.router)
+app.include_router(textbooks.router)
 
 
 @app.get("/health", tags=["meta"])

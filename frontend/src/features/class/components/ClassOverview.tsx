@@ -1,21 +1,38 @@
-import { ArrowRight, ClipboardCheck, Inbox, Users, UsersRound } from 'lucide-react'
+import { ArrowRight, BookOpen, ClipboardCheck, Inbox, Users, UsersRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
 import { useHomeworks } from '../hooks/useHomeworks'
 import { useGroups } from '../hooks/useGroups'
 import { useRollcalls } from '../hooks/useRollcalls'
+import { useTextbookCampaigns } from '../hooks/useTextbooks'
+import { STAGE_META } from './textbooks/helpers'
 
 export function ClassOverview({ memberCount }: { memberCount: number }) {
   const { data: homeworks } = useHomeworks()
+  const { data: textbooks } = useTextbookCampaigns()
   const { data: rollcalls } = useRollcalls(true)
   const { data: groups } = useGroups(true)
   const pending = homeworks?.items.filter((homework) => !homework.submission).length
+  const latestCampaign =
+    textbooks?.items.find((c) => c.stage !== 'archived') ?? textbooks?.items[0]
+  const textbookDetail = textbooks
+    ? latestCampaign
+      ? `${STAGE_META[latestCampaign.stage].short} · ${latestCampaign.bookCount} 本`
+      : '暂无征订批次'
+    : undefined
+
   const entries = [
     {
       tab: 'homeworks',
       label: '作业',
       detail: homeworks && `${homeworks.items.length} 项作业 · ${pending} 项待提交`,
       icon: Inbox,
+    },
+    {
+      tab: 'textbooks',
+      label: '教材',
+      detail: textbookDetail,
+      icon: BookOpen,
     },
     {
       tab: 'rollcall',

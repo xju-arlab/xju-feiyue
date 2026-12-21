@@ -916,3 +916,133 @@ class CrossDisciplinaryCourse(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class TextbookCampaign(Base):
+    """Per-class textbook ordering round (semester campaign)."""
+
+    __tablename__ = "textbook_campaigns"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    class_id: Mapped[int] = mapped_column(
+        ForeignKey("classes.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    semester: Mapped[str] = mapped_column(String(48), nullable=False, default="")
+    stage: Mapped[str] = mapped_column(String(24), nullable=False, default="collecting")
+    deadline_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    platform_deadline_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    discount_note: Mapped[str] = mapped_column(
+        String(255),
+        nullable=False,
+        default="除思政类及个别教材无折扣外，其余约 78 折；估定价仅供参考，最终以发书结算价为准。",
+    )
+    notice: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    wechat_qr_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    alipay_qr_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    payment_note: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    cxg_account: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cxg_roster_sids: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    created_by_sid: Mapped[str | None] = mapped_column(
+        ForeignKey("users.sid", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+
+class TextbookBook(Base):
+    """A single textbook column inside a class textbook campaign."""
+
+    __tablename__ = "textbook_books"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    campaign_id: Mapped[str] = mapped_column(
+        ForeignKey("textbook_campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cxg_col_key: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    cxg_book_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    cxg_course_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    cxg_course_book_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    course_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    course_type: Mapped[str] = mapped_column(String(32), nullable=False, default="必修")
+    teacher: Mapped[str] = mapped_column(String(80), nullable=False, default="")
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    isbn: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    publisher: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    author: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    edition: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    official_cover_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    sample_pdf_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    actual_cover_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    estimated_price: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    discount_rate: Mapped[float] = mapped_column(Float, nullable=False, default=0.78)
+    final_price: Mapped[float | None] = mapped_column(Float, nullable=True)
+    mandatory: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    edition_change_note: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class TextbookOrder(Base):
+    """One student's ordering choice and payment reconciliation state per campaign."""
+
+    __tablename__ = "textbook_orders"
+
+    campaign_id: Mapped[str] = mapped_column(
+        ForeignKey("textbook_campaigns.id", ondelete="CASCADE"), primary_key=True
+    )
+    sid: Mapped[str] = mapped_column(
+        ForeignKey("users.sid", ondelete="CASCADE"), primary_key=True
+    )
+    mode: Mapped[str] = mapped_column(String(24), nullable=False, default="none")
+    student_note: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_by_sid: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    payment_status: Mapped[str] = mapped_column(String(24), nullable=False, default="unpaid")
+    payment_proof_url: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    payment_ref: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    paid_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    payment_submitted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    payment_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    payment_verified_by_sid: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    payment_note: Mapped[str] = mapped_column(String(255), nullable=False, default="")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+        nullable=False,
+    )
+
+
+class TextbookOrderItem(Base):
+    """Per-student, per-book selection and pickup verification row."""
+
+    __tablename__ = "textbook_order_items"
+
+    campaign_id: Mapped[str] = mapped_column(
+        ForeignKey("textbook_campaigns.id", ondelete="CASCADE"), primary_key=True
+    )
+    sid: Mapped[str] = mapped_column(
+        ForeignKey("users.sid", ondelete="CASCADE"), primary_key=True
+    )
+    book_id: Mapped[str] = mapped_column(
+        ForeignKey("textbook_books.id", ondelete="CASCADE"), primary_key=True
+    )
+    picked_up: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    picked_up_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    picked_up_by_sid: Mapped[str | None] = mapped_column(String(32), nullable=True)
