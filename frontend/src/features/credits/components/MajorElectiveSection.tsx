@@ -427,94 +427,157 @@ export function MajorElectiveSection({
           </div>
         </div>
 
-        {/* 四格属性条 */}
-        <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-4">
-          <div className="bg-bg px-3.5 py-2.5">
-            <p className="text-[11px] text-text-muted">已获得</p>
-            <p className="mt-0.5 text-lg font-semibold tabular-nums text-[var(--cat-tools)]">
-              {fmtCredit(report.earnedCredits)}
-            </p>
-            <p className="text-[11px] text-text-faint">
-              {report.earnedCount} 门 · 已出分
-            </p>
+        {/* 五格两行属性条：已获得 | 这学期待考 | 下学期已选 | 跨专业选修 | 预计多选/尚差 */}
+        <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-border bg-border sm:grid-cols-3 lg:grid-cols-5">
+          {/* 1. 已获得 */}
+          <div className="flex flex-col justify-between gap-2 bg-bg px-3.5 py-2.5">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-text-muted">已获得</span>
+              <span className="tabular-nums text-text-faint">
+                {report.earnedCount} 门
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1 tabular-nums leading-none">
+              <span className="text-xl font-semibold tracking-tight text-[var(--cat-tools)]">
+                {fmtCredit(report.earnedCredits)}
+              </span>
+              <span className="text-[11px] text-text-faint">学分</span>
+            </div>
           </div>
-          <div className="bg-bg px-3.5 py-2.5">
-            <p className="text-[11px] text-text-muted">这学期待考试</p>
-            <p
-              className={cn(
-                'mt-0.5 text-lg font-semibold tabular-nums',
-                report.inProgressCount > 0
-                  ? 'text-[var(--cat-kaggle)]'
-                  : 'text-text-faint',
-              )}
-            >
-              {report.inProgressCredits > 0
-                ? `+${fmtCredit(report.inProgressCredits)}`
-                : '0'}
-            </p>
-            <p className="truncate text-[11px] text-text-faint">
-              {report.inProgressCount} 门 · 待期末/待出分
-            </p>
+
+          {/* 2. 这学期待考 */}
+          <div className="flex flex-col justify-between gap-2 bg-bg px-3.5 py-2.5">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-text-muted">这学期待考</span>
+              <span className="tabular-nums text-text-faint">
+                {report.inProgressCount} 门
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1 tabular-nums leading-none">
+              <span
+                className={cn(
+                  'text-xl font-semibold tracking-tight',
+                  report.inProgressCount > 0
+                    ? 'text-[var(--cat-kaggle)]'
+                    : 'text-text-faint',
+                )}
+              >
+                {report.inProgressCredits > 0
+                  ? `+${fmtCredit(report.inProgressCredits)}`
+                  : '0'}
+              </span>
+              <span className="text-[11px] text-text-faint">学分</span>
+            </div>
           </div>
-          <div className="bg-bg px-3.5 py-2.5">
-            <p className="text-[11px] text-text-muted">下学期已选</p>
-            <p
-              className={cn(
-                'mt-0.5 text-lg font-semibold tabular-nums',
-                report.upcomingCount > 0
-                  ? 'text-[var(--cat-recommend)]'
-                  : 'text-text-faint',
-              )}
-            >
-              {report.upcomingCredits > 0
-                ? `+${fmtCredit(report.upcomingCredits)}`
-                : '0'}
-            </p>
-            <p className="truncate text-[11px] text-text-faint">
-              {report.upcomingCount} 门 · 选课阶段未开课
-            </p>
+
+          {/* 3. 下学期已选 */}
+          <div className="flex flex-col justify-between gap-2 bg-bg px-3.5 py-2.5">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-text-muted">下学期已选</span>
+              <span className="tabular-nums text-text-faint">
+                {report.upcomingCount} 门
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1 tabular-nums leading-none">
+              <span
+                className={cn(
+                  'text-xl font-semibold tracking-tight',
+                  report.upcomingCount > 0
+                    ? 'text-[var(--cat-recommend)]'
+                    : 'text-text-faint',
+                )}
+              >
+                {report.upcomingCredits > 0
+                  ? `+${fmtCredit(report.upcomingCredits)}`
+                  : '0'}
+              </span>
+              <span className="text-[11px] text-text-faint">学分</span>
+            </div>
           </div>
-          <div className="bg-bg px-3.5 py-2.5">
+
+          {/* 4. 跨专业选修（外学院学科交叉） */}
+          <div className="flex flex-col justify-between gap-2 bg-bg px-3.5 py-2.5">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="text-text-muted">跨专业选修</span>
+              <span className="tabular-nums text-text-faint">
+                {report.crossPassed
+                  ? `${report.crossEarnedCount} 门`
+                  : report.crossProjectedPassed
+                    ? `预计 ${report.crossProjectedCount} 门`
+                    : `需 ≥${report.requiredCrossMinCourses} 门`}
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1 tabular-nums leading-none">
+              <span
+                className={cn(
+                  'text-xl font-semibold tracking-tight',
+                  report.crossPassed
+                    ? 'text-[var(--cat-tools)]'
+                    : report.crossProjectedPassed
+                      ? 'text-[var(--cat-kaggle)]'
+                      : 'text-[var(--cat-course)]',
+                )}
+              >
+                {fmtCredit(
+                  report.crossProjectedCredits > report.crossEarnedCredits
+                    ? report.crossProjectedCredits
+                    : report.crossEarnedCredits,
+                )}
+              </span>
+              <span className="text-[11px] text-text-faint">
+                / {report.requiredCrossMinCredits} 学分
+              </span>
+            </div>
+          </div>
+
+          {/* 5. 预计多选 / 预计总计 / 未选尚差 */}
+          <div className="col-span-2 flex flex-col justify-between gap-2 bg-bg px-3.5 py-2.5 sm:col-span-2 lg:col-span-1">
             {report.projectedPassed && overflowCredits > 0 ? (
               <>
-                <p className="text-[11px] text-text-muted">预计多选</p>
-                <p className="mt-0.5 text-lg font-semibold tabular-nums text-[var(--cat-course)]">
-                  +{fmtCredit(overflowCredits)}
-                </p>
-                <p className="text-[11px] text-text-faint">
-                  共 {fmtCredit(report.projectedCredits)} / {req} 学分 · 可酌情退选
-                </p>
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-text-muted">预计多选</span>
+                  <span className="text-text-faint">可退选</span>
+                </div>
+                <div className="flex items-baseline gap-1 tabular-nums leading-none">
+                  <span className="text-xl font-semibold tracking-tight text-[var(--cat-course)]">
+                    +{fmtCredit(overflowCredits)}
+                  </span>
+                  <span className="text-[11px] text-text-faint">学分</span>
+                </div>
               </>
             ) : report.projectedPassed ? (
               <>
-                <p className="text-[11px] text-text-muted">预计总计</p>
-                <p className="mt-0.5 text-lg font-semibold tabular-nums text-[var(--cat-tools)]">
-                  {fmtCredit(report.projectedCredits)} / {req}
-                </p>
-                <p className="text-[11px] text-text-faint">
-                  刚好覆盖 24 学分与交叉要求
-                </p>
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-text-muted">预计总计</span>
+                  <span className="text-[var(--cat-tools)]">已覆盖</span>
+                </div>
+                <div className="flex items-baseline gap-1 tabular-nums leading-none">
+                  <span className="text-xl font-semibold tracking-tight text-[var(--cat-tools)]">
+                    {fmtCredit(report.projectedCredits)}
+                  </span>
+                  <span className="text-[11px] text-text-faint">
+                    / {req} 学分
+                  </span>
+                </div>
               </>
             ) : (
               <>
-                <p className="text-[11px] text-text-muted">未选 / 尚差</p>
-                <p
-                  className={cn(
-                    'mt-0.5 text-lg font-semibold tabular-nums',
-                    report.projectedShortfallCredits > 0 || !report.crossProjectedPassed
-                      ? 'text-[var(--cat-course)]'
-                      : 'text-text-faint',
-                  )}
-                >
-                  {fmtCredit(report.projectedShortfallCredits)}
-                </p>
-                <p className="text-[11px] text-text-faint">
-                  {!report.crossProjectedPassed
-                    ? `缺外学院交叉 ${fmtCredit(crossShortfallCr)} 学分（${crossShortfallCnt} 门）${overflowCredits > 0 ? ` · 总量已超 +${fmtCredit(overflowCredits)}` : ''}`
-                    : report.mandatoryMissingCourses.length > 0
-                      ? `缺 ${report.mandatoryMissingCourses.length} 门必选课`
-                      : '仍需补选学分'}
-                </p>
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-text-muted">未选 / 尚差</span>
+                  <span className="text-text-faint">
+                    {!report.crossProjectedPassed
+                      ? `交叉差 ${fmtCredit(crossShortfallCr)}`
+                      : report.mandatoryMissingCourses.length > 0
+                        ? `缺 ${report.mandatoryMissingCourses.length} 门必选`
+                        : '需补选'}
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-1 tabular-nums leading-none">
+                  <span className="text-xl font-semibold tracking-tight text-[var(--cat-course)]">
+                    {fmtCredit(report.projectedShortfallCredits)}
+                  </span>
+                  <span className="text-[11px] text-text-faint">学分</span>
+                </div>
               </>
             )}
           </div>
