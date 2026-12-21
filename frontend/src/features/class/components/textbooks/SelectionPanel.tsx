@@ -354,7 +354,6 @@ export function SelectionPanel({ campaign, onPreview, onEditBook, onEditCampaign
                         必选
                       </span>
                     )}
-                    {book.teacher && <span className="tb-book-teacher">{book.teacher}</span>}
                   </div>
 
                   <div className="tb-book-meta">

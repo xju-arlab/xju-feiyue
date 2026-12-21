@@ -922,11 +922,6 @@
   color: var(--color-text-muted);
 }
 
-.tb-book-teacher {
-  font-size: 12px;
-  color: var(--color-text-faint);
-}
-
 .tb-book-title {
   margin: 0;
   font: 600 15px/1.38 var(--font-serif);
