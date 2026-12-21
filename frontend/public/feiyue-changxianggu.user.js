@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         飞跃 · 畅想谷教材同步助手
 // @namespace    https://feiyue.icthub.top/
-// @version      1.0.2
+// @version      1.0.3
 // @description  连接新疆大学「飞跃」班级空间与畅想谷教材征订平台：同步书单与封面到飞跃，拉取全班意愿并精准差异校验回填勾选（永不自动提交订单）。
 // @author       xju-feiyue
 // @match        https://www.changxianggu.com/squad_leader/*
@@ -27,7 +27,7 @@
 ;(function () {
   'use strict'
 
-  var VERSION = '1.0.2'
+  var VERSION = '1.0.3'
   var HOST = location.hostname
   var DEFAULT_FEIYUE_ORIGIN = 'https://feiyue.icthub.top'
   var TOKEN_STORAGE_KEY = 'labnotes.auth.token'
@@ -1611,6 +1611,9 @@
       '.fy-cxg-check-row{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;color:' +
         C.text +
         ';cursor:pointer;user-select:none}',
+      '.fy-cxg-check-row input[type="checkbox"]{appearance:auto;-webkit-appearance:checkbox;width:14px;height:14px;flex:none;margin:0;accent-color:' +
+        C.text +
+        ';cursor:pointer}',
       '.fy-cxg-ft{padding:8px 14px;border-top:1px solid ' +
         C.border +
         ';background:' +
@@ -1662,20 +1665,120 @@
     fabDotEl.className = 'fy-cxg-dot ' + (auth.token ? 'ok' : 'warn')
   }
 
-  function recomputeDiffFromCache() {
-    if (!state.lastPayload) return
-    try {
-      var matrix = parseDomMatrix()
-      if (state.lastIndexData) {
-        enrichColumnsWithOrderInfo(matrix, state.lastIndexData)
-      }
-      state.diff = computeDiff(state.lastPayload, matrix, state.treatUnrespondedAsNone)
-      state.diffError = ''
-      state.applyResult = null
-    } catch (e) {
-      state.diffError = e && e.message ? e.message : String(e)
+  // —— 应用已拉取的 payload 到当前 DOM 并校验 ——
+  function applyPayloadToDom(payload) {
+    var preMatrix = parseDomMatrix()
+    if (state.lastIndexData) {
+      enrichColumnsWithOrderInfo(preMatrix, state.lastIndexData)
     }
+    var preDiff = computeDiff(payload, preMatrix, state.treatUnrespondedAsNone)
+    state.diff = preDiff
+
+    return applyDiffAndVerify(preDiff, function (doneCol, totalCols) {
+      state.progressText = '正在更新页面勾选（第 ' + doneCol + '/' + totalCols + ' 列）…'
+      renderDrawerBody()
+    }).then(function (res) {
+      var postDiff = preDiff
+      try {
+        var postMatrix = parseDomMatrix()
+        if (state.lastIndexData) {
+          enrichColumnsWithOrderInfo(postMatrix, state.lastIndexData)
+        }
+        postDiff = computeDiff(payload, postMatrix, state.treatUnrespondedAsNone)
+      } catch (_) {
+        // keep preDiff
+      }
+
+      // 保留本次更新前的本数，方便在表格里看到变化
+      var beforeByBookId = {}
+      for (var bi = 0; bi < preDiff.bookSummaries.length; bi++) {
+        beforeByBookId[preDiff.bookSummaries[bi].bookId] = preDiff.bookSummaries[bi].currentCount
+      }
+      for (var pi = 0; pi < postDiff.bookSummaries.length; pi++) {
+        var bs = postDiff.bookSummaries[pi]
+        bs.beforeCount =
+          typeof beforeByBookId[bs.bookId] === 'number' ? beforeByBookId[bs.bookId] : bs.currentCount
+      }
+      state.diff = postDiff
+
+      if (res.ok) {
+        var deltaParts = []
+        if (preDiff.adds > 0) deltaParts.push('+' + preDiff.adds)
+        if (preDiff.removes > 0) deltaParts.push('-' + preDiff.removes)
+        var deltaText = deltaParts.length > 0 ? '（' + deltaParts.join(' / ') + '）' : ''
+        state.applyResult = {
+          ok: true,
+          text:
+            res.appliedCount > 0
+              ? '已更新 ' +
+                res.appliedCount +
+                ' 处勾选' +
+                deltaText +
+                '并校验通过，请人工核对后点击页面右下角「订单提交」。'
+              : '已校验：页面勾选与飞跃完全一致（0 处变更），请人工核对后点击页面右下角「订单提交」。',
+          details: [],
+        }
+      } else {
+        var detailLines = []
+        for (var i = 0; i < res.cellMismatches.length; i++) {
+          var cm = res.cellMismatches[i]
+          detailLines.push(
+            cm.studentName +
+              '(' +
+              cm.sid +
+              ')《' +
+              cm.bookTitle +
+              '》期望' +
+              (cm.expected ? '勾选' : '取消') +
+              '，实际' +
+              (cm.actual ? '勾选' : '未勾')
+          )
+        }
+        for (var j = 0; j < res.footerMismatches.length; j++) {
+          var fm = res.footerMismatches[j]
+          detailLines.push(
+            '《' +
+              fm.bookTitle +
+              '》统计不一致：期望 ' +
+              fm.expectedCount +
+              '，DOM ' +
+              fm.actualDomCount +
+              '，页脚 ' +
+              (fm.footerCount === null ? '无' : fm.footerCount)
+          )
+        }
+        state.applyResult = {
+          ok: false,
+          text:
+            '更新后复核发现 ' +
+            (res.cellMismatches.length + res.footerMismatches.length) +
+            ' 处不一致，请重试或手动核对：',
+          details: detailLines,
+        }
+      }
+    })
+  }
+
+  function applyFromCachedPayload() {
+    if (state.busy || !state.lastPayload) return
+    state.busy = 'apply'
+    state.progressText = '正在更新页面勾选…'
+    state.diffError = ''
+    state.applyResult = null
     renderDrawerBody()
+
+    Promise.resolve()
+      .then(function () {
+        return applyPayloadToDom(state.lastPayload)
+      })
+      .catch(function (e) {
+        state.diffError = e && e.message ? e.message : String(e)
+      })
+      .then(function () {
+        state.busy = ''
+        state.progressText = ''
+        renderDrawerBody()
+      })
   }
 
   // —— Action 1: 同步书单到飞跃 ——
@@ -1791,10 +1894,10 @@
       })
   }
 
-  // —— Action 2: 拉取意愿 & 差异校验 ——
-  function fetchPayloadAndDiff(campaignIdOverride) {
+  // —— Action 2: 拉取意愿并直接更新页面勾选（幂等） ——
+  function fetchAndApplySelections(campaignIdOverride) {
     if (state.busy) return
-    state.busy = 'diff'
+    state.busy = 'apply'
     state.progressText = '正在从飞跃拉取征订批次…'
     state.diffError = ''
     state.applyResult = null
@@ -1855,119 +1958,12 @@
       })
       .then(function (payload) {
         state.lastPayload = payload
-        // 重新读取最新 DOM 状态计算差异
-        var freshMatrix = parseDomMatrix()
-        if (state.lastIndexData) {
-          enrichColumnsWithOrderInfo(freshMatrix, state.lastIndexData)
-        }
-        state.diff = computeDiff(payload, freshMatrix, state.treatUnrespondedAsNone)
+        state.progressText = '正在更新页面勾选…'
+        renderDrawerBody()
+        return applyPayloadToDom(payload)
       })
       .catch(function (e) {
         state.diffError = e && e.message ? e.message : String(e)
-      })
-      .then(function () {
-        state.busy = ''
-        state.progressText = ''
-        renderDrawerBody()
-      })
-  }
-
-  // —— Action 3: 一键更新页面勾选（幂等：执行前实时重算 DOM 差异） ——
-  function handleApplyDiff() {
-    if (state.busy || !state.diff) return
-    state.busy = 'apply'
-    state.progressText = '正在比对当前页面勾选…'
-    state.applyResult = null
-    renderDrawerBody()
-
-    var currentDiff = state.diff
-    if (state.lastPayload) {
-      try {
-        var preMatrix = parseDomMatrix()
-        if (state.lastIndexData) {
-          enrichColumnsWithOrderInfo(preMatrix, state.lastIndexData)
-        }
-        currentDiff = computeDiff(state.lastPayload, preMatrix, state.treatUnrespondedAsNone)
-        state.diff = currentDiff
-      } catch (_) {
-        // fall back to cached diff
-      }
-    }
-
-    applyDiffAndVerify(currentDiff, function (doneCol, totalCols) {
-      state.progressText = '正在更新页面勾选（第 ' + doneCol + '/' + totalCols + ' 列）…'
-      renderDrawerBody()
-    })
-      .then(function (res) {
-        // 用更新后的最新 DOM 重算 Diff 以刷新计数展示
-        if (state.lastPayload) {
-          try {
-            var postMatrix = parseDomMatrix()
-            if (state.lastIndexData) {
-              enrichColumnsWithOrderInfo(postMatrix, state.lastIndexData)
-            }
-            state.diff = computeDiff(state.lastPayload, postMatrix, state.treatUnrespondedAsNone)
-          } catch (_) {
-            // keep existing diff
-          }
-        }
-
-        if (res.ok) {
-          state.applyResult = {
-            ok: true,
-            text:
-              res.appliedCount > 0
-                ? '已更新 ' +
-                  res.appliedCount +
-                  ' 处勾选并校验通过，与飞跃完全一致。请人工核对后点击页面右下角「订单提交」。'
-                : '校验通过：页面勾选已与飞跃完全一致（0 处变更）。请人工核对后点击页面右下角「订单提交」。',
-            details: [],
-          }
-        } else {
-          var detailLines = []
-          for (var i = 0; i < res.cellMismatches.length; i++) {
-            var cm = res.cellMismatches[i]
-            detailLines.push(
-              cm.studentName +
-                '(' +
-                cm.sid +
-                ')《' +
-                cm.bookTitle +
-                '》期望' +
-                (cm.expected ? '勾选' : '取消') +
-                '，实际' +
-                (cm.actual ? '勾选' : '未勾')
-            )
-          }
-          for (var j = 0; j < res.footerMismatches.length; j++) {
-            var fm = res.footerMismatches[j]
-            detailLines.push(
-              '《' +
-                fm.bookTitle +
-                '》统计不一致：期望 ' +
-                fm.expectedCount +
-                '，DOM ' +
-                fm.actualDomCount +
-                '，页脚 ' +
-                (fm.footerCount === null ? '无' : fm.footerCount)
-            )
-          }
-          state.applyResult = {
-            ok: false,
-            text:
-              '更新后复核发现 ' +
-              (res.cellMismatches.length + res.footerMismatches.length) +
-              ' 处不一致，请重新拉取差异校验或手动核对：',
-            details: detailLines,
-          }
-        }
-      })
-      .catch(function (e) {
-        state.applyResult = {
-          ok: false,
-          text: '更新勾选失败：' + (e && e.message ? e.message : String(e)),
-          details: [],
-        }
       })
       .then(function () {
         state.busy = ''
@@ -2109,14 +2105,14 @@
     }
     bodyEl.appendChild(el('div', { className: 'fy-cxg-step' }, step1Children))
 
-    // 3. Action 2: 拉取意愿 & 差异校验
+    // 3. Action 2: 拉取意愿并直接更新页面勾选
     var step2Children = [
       el('div', { className: 'fy-cxg-step-hd' }, [
         el('div', { className: 'fy-cxg-step-label' }, [
           el('span', { className: 'fy-cxg-step-num fy-cxg-mono', text: '2' }),
-          el('span', { text: '差异校验' }),
+          el('span', { text: '拉取并更新' }),
         ]),
-        el('span', { className: 'fy-cxg-step-hint', text: '对比飞跃意愿' }),
+        el('span', { className: 'fy-cxg-step-hint', text: '一键对齐飞跃' }),
       ]),
     ]
 
@@ -2129,7 +2125,7 @@
           onChange: function (e) {
             var nextId = e.target.value
             state.selectedCampaignId = nextId
-            fetchPayloadAndDiff(nextId)
+            fetchAndApplySelections(nextId)
           },
         },
         state.campaigns.map(function (c) {
@@ -2150,15 +2146,15 @@
         'button',
         {
           type: 'button',
-          className: 'fy-cxg-btn',
+          className: 'fy-cxg-btn primary',
           disabled: Boolean(state.busy) || !auth.token || !onDashboard,
           onClick: function () {
-            fetchPayloadAndDiff()
+            fetchAndApplySelections()
           },
         },
-        state.busy === 'diff'
-          ? [el('span', { className: 'fy-cxg-spin' }), el('span', { text: state.progressText || '拉取中…' })]
-          : [el('span', { text: '拉取意愿并校验' })]
+        state.busy === 'apply'
+          ? [el('span', { className: 'fy-cxg-spin' }), el('span', { text: state.progressText || '更新中…' })]
+          : [el('span', { text: '拉取意愿并更新勾选' })]
       )
     )
 
@@ -2172,11 +2168,41 @@
       )
     }
 
+    if (state.applyResult) {
+      var resChildren = [
+        el('div', {
+          style: { fontWeight: '600' },
+          text: state.applyResult.text,
+        }),
+      ]
+      if (state.applyResult.details && state.applyResult.details.length > 0) {
+        resChildren.push(
+          el(
+            'div',
+            { style: { marginTop: '6px', maxHeight: '110px', overflowY: 'auto', fontSize: '11px' } },
+            state.applyResult.details.map(function (line) {
+              return el('div', { text: '• ' + line })
+            })
+          )
+        )
+      }
+      step2Children.push(
+        el(
+          'div',
+          {
+            className: 'fy-cxg-banner ' + (state.applyResult.ok ? 'ok' : 'err'),
+            style: { marginTop: '8px' },
+          },
+          resChildren
+        )
+      )
+    }
+
     if (state.diff) {
       var d = state.diff
       var reportBox = el('div', { style: { marginTop: '10px' } })
 
-      // 批次信息 + 汇总徽章
+      // 批次信息
       reportBox.appendChild(
         el('div', {
           style: { fontSize: '12px', color: C.muted, marginBottom: '6px' },
@@ -2189,21 +2215,14 @@
         })
       )
 
-      reportBox.appendChild(
-        el('div', { className: 'fy-cxg-badges fy-cxg-mono' }, [
-          el('span', { className: 'fy-cxg-badge add', text: '待新增 +' + d.adds }),
-          el('span', { className: 'fy-cxg-badge rem', text: '待取消 -' + d.removes }),
-          el('span', { className: 'fy-cxg-badge eq', text: '已一致 ' + d.unchanged }),
-        ])
-      )
-
-      // 逐书本数变化表
+      // 逐书本数汇总表
       if (d.bookSummaries.length > 0) {
         var tbody = el(
           'tbody',
           null,
           d.bookSummaries.map(function (bs) {
-            var changed = bs.currentCount !== bs.targetCount
+            var before = typeof bs.beforeCount === 'number' ? bs.beforeCount : bs.currentCount
+            var changed = before !== bs.currentCount
             return el('tr', null, [
               el('td', null, [
                 el('div', {
@@ -2214,7 +2233,7 @@
               ]),
               el('td', {
                 className: 'num fy-cxg-mono' + (changed ? ' fy-cxg-changed' : ''),
-                text: bs.currentCount + ' → ' + bs.targetCount,
+                text: changed ? before + ' → ' + bs.currentCount : String(bs.currentCount) + ' 本',
               }),
             ])
           })
@@ -2225,7 +2244,7 @@
               el('thead', null, [
                 el('tr', null, [
                   el('th', { text: '书名' }),
-                  el('th', { className: 'num', text: '当前 → 目标' }),
+                  el('th', { className: 'num', text: '已选本数' }),
                 ]),
               ]),
               tbody,
@@ -2237,7 +2256,7 @@
       // 告警 1：飞跃未填报同学
       if (d.unrespondedList.length > 0) {
         var policyHint = d.treatUnrespondedAsNone
-          ? '已开启「未填报按不订处理」：未填报同学将被取消勾选。'
+          ? '已开启「未填报按不订处理」：未填报同学已取消勾选。'
           : '默认跳过未填报同学（保留畅想谷原有勾选，不会误清空）。'
         reportBox.appendChild(
           el('div', { className: 'fy-cxg-warn-box' }, [
@@ -2264,10 +2283,10 @@
                 disabled: Boolean(state.busy),
                 onChange: function (e) {
                   state.treatUnrespondedAsNone = Boolean(e.target.checked)
-                  recomputeDiffFromCache()
+                  applyFromCachedPayload()
                 },
               }),
-              el('span', { text: '未填报按不订处理' }),
+              el('span', { text: '未填报按不订处理（切换即更新）' }),
             ]),
           ])
         )
@@ -2348,71 +2367,6 @@
     }
 
     bodyEl.appendChild(el('div', { className: 'fy-cxg-step' }, step2Children))
-
-    // 4. Action 3: 一键更新页面勾选
-    var totalOps = state.diff ? state.diff.operations.length : 0
-    var applyBtnText = !state.diff
-      ? '更新页面勾选'
-      : totalOps > 0
-        ? '更新页面勾选 · ' + totalOps + ' 处变更'
-        : '复核页面勾选（已一致）'
-
-    var step3Children = [
-      el('div', { className: 'fy-cxg-step-hd' }, [
-        el('div', { className: 'fy-cxg-step-label' }, [
-          el('span', { className: 'fy-cxg-step-num fy-cxg-mono', text: '3' }),
-          el('span', { text: '写入勾选' }),
-        ]),
-        el('span', {
-          className: 'fy-cxg-step-hint',
-          text: state.diff ? (totalOps > 0 ? totalOps + ' 处待更新' : '无需变更') : '请先完成校验',
-        }),
-      ]),
-      el(
-        'button',
-        {
-          type: 'button',
-          className: 'fy-cxg-btn primary',
-          disabled: Boolean(state.busy) || !state.diff || !onDashboard,
-          onClick: handleApplyDiff,
-        },
-        state.busy === 'apply'
-          ? [el('span', { className: 'fy-cxg-spin' }), el('span', { text: state.progressText || '更新中…' })]
-          : [el('span', { text: applyBtnText })]
-      ),
-    ]
-
-    if (state.applyResult) {
-      var resChildren = [
-        el('div', {
-          style: { fontWeight: '600' },
-          text: state.applyResult.text,
-        }),
-      ]
-      if (state.applyResult.details && state.applyResult.details.length > 0) {
-        resChildren.push(
-          el(
-            'div',
-            { style: { marginTop: '6px', maxHeight: '110px', overflowY: 'auto', fontSize: '11px' } },
-            state.applyResult.details.map(function (line) {
-              return el('div', { text: '• ' + line })
-            })
-          )
-        )
-      }
-      step3Children.push(
-        el(
-          'div',
-          {
-            className: 'fy-cxg-banner ' + (state.applyResult.ok ? 'ok' : 'err'),
-            style: { marginTop: '8px' },
-          },
-          resChildren
-        )
-      )
-    }
-
-    bodyEl.appendChild(el('div', { className: 'fy-cxg-step' }, step3Children))
   }
 
   function toggleDrawer(forceOpen) {
