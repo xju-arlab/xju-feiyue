@@ -61,7 +61,10 @@ export function CreditsPage() {
         const allCourses = parseAllCourses(pages)
         const genEdRecords = parseTranscript(pages)
         if (allCourses.length === 0) {
-          toast.error('未解析到课程记录，请确认上传的是教务系统《学生成绩明细》PDF')
+          toast.error('未解析到课程记录', {
+            description: '请确认上传《学生成绩明细》PDF',
+            style: { width: 'max-content', minWidth: 220, maxWidth: 340 },
+          })
           if (fromAuto) setPhase('error')
           return
         }
@@ -74,13 +77,17 @@ export function CreditsPage() {
         setMeta(parsedMeta)
         setFileName(file.name)
 
-        const selHint =
-          selection && selection.courses.length > 0
-            ? `，同步 ${selection.courses.length} 门选课记录`
-            : ''
-        toast.success(
-          `已解析 ${genEdRecords.length} 门通识选修、${nextMajor.courses.length} 门专业选修${selHint}`,
-        )
+        const parts = [
+          `通识 ${genEdRecords.length} 门`,
+          `专业 ${nextMajor.courses.length} 门`,
+        ]
+        if (selection && selection.courses.length > 0) {
+          parts.push(`选课 ${selection.courses.length} 门`)
+        }
+        toast.success('成绩单已解析', {
+          description: parts.join(' · '),
+          style: { width: 'max-content', minWidth: 220, maxWidth: 360 },
+        })
         if (fromAuto) setPhase('idle')
       } catch (e) {
         toast.error(e instanceof Error ? e.message : 'PDF 解析失败')
