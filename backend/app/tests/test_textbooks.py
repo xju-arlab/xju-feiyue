@@ -1121,3 +1121,87 @@ async def test_cxg_sync_payload_and_csv_exports(client, class_setup):
             m1_row = next(r for r in rows if r and r[0] == MEMBER1_SID)
             assert m1_row[2] == "2" and m1_row[3] == "1"
             assert m1_row[4] == "已领" and m1_row[5] == "待领"
+
+
+async def test_sync_cxg_idempotent_without_campaign_id_or_account(client, class_setup):
+    """Repeated sync-cxg calls with no campaignId and no cxgAccount must reuse the same campaign and books."""
+    base_payload = {
+        "title": "计算机24-3 教材征订",
+        "cxgRosterSids": [COMMITTEE_SID, MEMBER1_SID],
+        "books": [
+            {
+                "cxgColKey": "10_20_30_9787121411748",
+                "cxgBookId": "4416901",
+                "cxgCourseBookId": "30",
+                "courseName": "计算机网络原理（必修）",
+                "title": "计算机网络（第8版）",
+                "isbn": "9787121411748",
+                "estimatedPrice": 49.0,
+            },
+            {
+                "cxgColKey": "11_21_31_9787111815204",
+                "cxgBookId": "4416902",
+                "cxgCourseBookId": "31",
+                "courseName": "具身智能（选修）",
+                "title": "具身智能导论",
+                "isbn": "9787111815204",
+                "estimatedPrice": 59.0,
+            },
+        ],
+    }
+
+    r1 = await client.post(f"{ROOT}/sync-cxg", json=base_payload, headers=auth())
+    assert r1.status_code == 200, r1.text
+    d1 = r1.json()
+    cid = d1["id"]
+    book_ids_1 = [b["id"] for b in d1["books"]]
+    assert len(book_ids_1) == 2
+    assert d1["books"][1]["courseType"] == "选修"
+
+    # Monitor customizes title, deadline, and a student submits an order
+    await client.patch(
+        f"{ROOT}/{cid}",
+        json={"title": "2026秋 计算机24-3 教材征订", "deadlineAt": "2026-12-22T23:59:00+08:00"},
+        headers=auth(),
+    )
+    r_ord = await client.put(
+        f"{ROOT}/{cid}/my-order",
+        json={"mode": "partial", "bookIds": [book_ids_1[0]]},
+        headers=auth(MEMBER1_SID),
+    )
+    assert r_ord.status_code == 200
+
+    # Second sync with NO campaignId, NO cxgAccount, and original default title -> must reuse cid & preserve title/deadline/orders
+    r2 = await client.post(f"{ROOT}/sync-cxg", json=base_payload, headers=auth())
+    assert r2.status_code == 200, r2.text
+    d2 = r2.json()
+    assert d2["id"] == cid
+    assert d2["title"] == "2026秋 计算机24-3 教材征订"
+    assert d2["deadlineAt"] == "2026-12-22T15:59:00Z"
+    assert [b["id"] for b in d2["books"]] == book_ids_1
+    assert d2["selectionStats"]["respondedCount"] == 1
+
+    # Third sync with changed cxgColKey format (e.g., script upgrade) still matches via cxgCourseBookId / ISBN
+    upgraded_payload = {
+        **base_payload,
+        "books": [
+            {**base_payload["books"][0], "cxgColKey": "new_col_key_0"},
+            {**base_payload["books"][1], "cxgColKey": "new_col_key_1"},
+        ],
+    }
+    r3 = await client.post(f"{ROOT}/sync-cxg", json=upgraded_payload, headers=auth())
+    assert r3.status_code == 200, r3.text
+    d3 = r3.json()
+    assert d3["id"] == cid
+    assert [b["id"] for b in d3["books"]] == book_ids_1
+
+    # Confirm only 1 campaign exists in the class
+    lst = await client.get(ROOT, headers=auth())
+    assert len(lst.json()["items"]) == 1
+
+    # Confirm export payload includes isbn and cxgCourseBookId
+    sync_pl = await client.get(f"{ROOT}/{cid}/cxg-sync-payload", headers=auth())
+    assert sync_pl.status_code == 200
+    pl_books = sync_pl.json()["books"]
+    assert pl_books[0]["isbn"] == "9787121411748"
+    assert pl_books[0]["cxgCourseBookId"] == "30"

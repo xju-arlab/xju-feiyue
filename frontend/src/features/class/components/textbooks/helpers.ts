@@ -46,7 +46,7 @@ export const ORDER_MODE_LABELS: Record<OrderMode, string> = {
   none: '全部不订',
 }
 
-export const CXG_SCRIPT_VERSION = '1.0.1'
+export const CXG_SCRIPT_VERSION = '1.0.2'
 export const CXG_SCRIPT_URL = `/feiyue-changxianggu.user.js?v=${CXG_SCRIPT_VERSION}`
 export const CXG_LOGIN_URL = 'https://www.changxianggu.com/squad_leader/index.html#/login'
 

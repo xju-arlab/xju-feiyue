@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         飞跃 · 畅想谷教材同步助手
 // @namespace    https://feiyue.icthub.top/
-// @version      1.0.1
+// @version      1.0.2
 // @description  连接新疆大学「飞跃」班级空间与畅想谷教材征订平台：同步书单与封面到飞跃，拉取全班意愿并精准差异校验回填勾选（永不自动提交订单）。
 // @author       xju-feiyue
 // @match        https://www.changxianggu.com/squad_leader/*
@@ -27,13 +27,14 @@
 ;(function () {
   'use strict'
 
-  var VERSION = '1.0.1'
+  var VERSION = '1.0.2'
   var HOST = location.hostname
   var DEFAULT_FEIYUE_ORIGIN = 'https://feiyue.icthub.top'
   var TOKEN_STORAGE_KEY = 'labnotes.auth.token'
   var GM_KEY_TOKEN = 'feiyue_token'
   var GM_KEY_ORIGIN = 'feiyue_origin'
   var GM_KEY_UPDATED_AT = 'feiyue_token_updated_at'
+  var GM_KEY_CAMPAIGN_MAP = 'feiyue_cxg_campaign_map'
 
   var FEIYUE_HOSTS = [
     'feiyue.icthub.top',
@@ -419,14 +420,52 @@
     var data = content && content.data ? content.data : {}
     var userToken = String(content.token || cookieToken || '').trim()
     var userId = data.id != null ? String(data.id) : content.user_id != null ? String(content.user_id) : ''
-    var username = String(data.username || content.username || '').trim()
-    var className = String(data.class_name || content.class_name || '').trim()
+    var username = String(
+      data.username ||
+        data.account ||
+        data.user_name ||
+        data.login_name ||
+        content.username ||
+        content.account ||
+        (userId ? 'cxg_' + userId : '')
+    ).trim()
+    var className = String(data.class_name || data.className || content.class_name || '').trim()
     return {
       bearerToken: cookieToken || userToken,
       token: userToken || cookieToken,
       userId: userId,
       username: username,
       className: className,
+    }
+  }
+
+  function getCxgCampaignStoreKey(cxgAuth) {
+    var origin = getFeiyueAuth().origin
+    var acct = (cxgAuth && (cxgAuth.username || cxgAuth.userId || cxgAuth.className)) || 'default'
+    return origin + '::' + acct
+  }
+
+  function loadSavedCampaignId(cxgAuth) {
+    try {
+      var raw = GM_getValue(GM_KEY_CAMPAIGN_MAP, '')
+      var map = raw ? JSON.parse(raw) : {}
+      var val = map && typeof map === 'object' ? map[getCxgCampaignStoreKey(cxgAuth)] : ''
+      return typeof val === 'string' ? val.trim() : ''
+    } catch (_) {
+      return ''
+    }
+  }
+
+  function saveCampaignId(cxgAuth, campaignId) {
+    if (!campaignId) return
+    try {
+      var raw = GM_getValue(GM_KEY_CAMPAIGN_MAP, '')
+      var map = raw ? JSON.parse(raw) : {}
+      if (!map || typeof map !== 'object') map = {}
+      map[getCxgCampaignStoreKey(cxgAuth)] = String(campaignId).trim()
+      GM_setValue(GM_KEY_CAMPAIGN_MAP, JSON.stringify(map))
+    } catch (_) {
+      // ignore storage errors
     }
   }
 
@@ -985,6 +1024,39 @@
         }
       }
 
+      // 1.5) cxgCourseBookId 精确匹配
+      if (!matchedCol && fb.cxgCourseBookId) {
+        for (var c1b = 0; c1b < domColumns.length; c1b++) {
+          if (!usedColIndices[c1b] && domColumns[c1b].cxgCourseBookId === fb.cxgCourseBookId) {
+            matchedCol = domColumns[c1b]
+            break
+          }
+        }
+      }
+
+      // 1.8) ISBN 匹配
+      if (!matchedCol && fb.isbn) {
+        var normFbIsbn = String(fb.isbn).replace(/[^0-9A-Za-z]/g, '').toUpperCase()
+        if (normFbIsbn) {
+          var isbnCands = domColumns.filter(function (col, idx) {
+            return (
+              !usedColIndices[idx] &&
+              col.isbn &&
+              String(col.isbn).replace(/[^0-9A-Za-z]/g, '').toUpperCase() === normFbIsbn
+            )
+          })
+          if (isbnCands.length === 1) {
+            matchedCol = isbnCands[0]
+          } else if (isbnCands.length > 1) {
+            var normCourseIsbn = normalizeTitle(fb.courseName)
+            matchedCol =
+              isbnCands.find(function (col) {
+                return normCourseIsbn && normalizeTitle(col.courseName) === normCourseIsbn
+              }) || isbnCands[0]
+          }
+        }
+      }
+
       // 2) cxgBookId 兜底匹配
       if (!matchedCol && fb.cxgBookId) {
         var idCands = domColumns.filter(function (col, idx) {
@@ -1104,7 +1176,7 @@
       var colRemoves = 0
       var colCurrentTotal = 0
 
-      // 统计该列当前实际勾选中人数（含未表态及不在飞跃名单的同学）
+      // 统计该列当前实际勾选中人数（含未填报及不在飞跃名单的同学）
       for (var ms = 0; ms < matrix.students.length; ms++) {
         var cellAll = col.cellsBySid[matrix.students[ms].sid]
         if (cellAll && cellAll.checked) colCurrentTotal++
@@ -1133,7 +1205,7 @@
             fstu.cxgColKeys.indexOf(fb.cxgColKey) >= 0
           wantsBook = idHit || keyHit
         } else {
-          // 未表态按不订处理（已开启开关）
+          // 未填报按不订处理（已开启开关）
           wantsBook = false
         }
 
@@ -1254,56 +1326,76 @@
       })
     })
 
+    function runVerifyPass() {
+      var verifyMatrix = parseDomMatrix()
+      var cellMismatches = []
+      for (var e = 0; e < diff.expectedCells.length; e++) {
+        var exp = diff.expectedCells[e]
+        var vCol = verifyMatrix.columns[exp.colIndex]
+        var vCell = vCol ? vCol.cellsBySid[exp.sid] : null
+        if (!vCell || vCell.disabled) continue
+        if (vCell.checked !== exp.targetChecked) {
+          cellMismatches.push({
+            sid: exp.sid,
+            studentName: exp.studentName,
+            colIndex: exp.colIndex,
+            bookTitle: exp.bookTitle,
+            expected: exp.targetChecked,
+            actual: vCell.checked,
+          })
+        }
+      }
+
+      var footerMismatches = []
+      for (var b = 0; b < diff.bookSummaries.length; b++) {
+        var bs = diff.bookSummaries[b]
+        var liveCol2 = verifyMatrix.columns[bs.colIndex]
+        if (!liveCol2) continue
+        var actualDomCount = liveCol2.checkedCount
+        var liveFooter = liveCol2.footerCount
+        if (
+          actualDomCount !== bs.targetCount ||
+          (liveFooter !== null && liveFooter !== actualDomCount)
+        ) {
+          footerMismatches.push({
+            bookTitle: bs.title,
+            expectedCount: bs.targetCount,
+            actualDomCount: actualDomCount,
+            footerCount: liveFooter,
+          })
+        }
+      }
+
+      return {
+        appliedCount: appliedCount,
+        cellMismatches: cellMismatches,
+        footerMismatches: footerMismatches,
+        ok: cellMismatches.length === 0 && footerMismatches.length === 0,
+      }
+    }
+
     return chain
       .then(function () {
         // 等待 Vue 3 刷新全部单元格状态与底部「预定统计（本）」
         return sleep(350)
       })
       .then(function () {
-        var verifyMatrix = parseDomMatrix()
-        var cellMismatches = []
-        for (var e = 0; e < diff.expectedCells.length; e++) {
-          var exp = diff.expectedCells[e]
-          var vCol = verifyMatrix.columns[exp.colIndex]
-          var vCell = vCol ? vCol.cellsBySid[exp.sid] : null
-          if (!vCell || vCell.disabled) continue
-          if (vCell.checked !== exp.targetChecked) {
-            cellMismatches.push({
-              sid: exp.sid,
-              studentName: exp.studentName,
-              bookTitle: exp.bookTitle,
-              expected: exp.targetChecked,
-              actual: vCell.checked,
-            })
+        var firstCheck = runVerifyPass()
+        if (firstCheck.ok || firstCheck.cellMismatches.length === 0) {
+          return firstCheck
+        }
+        // 幂等补偿：仅对首次漏触发的单元格做 1 次定向重试
+        var retryMatrix = parseDomMatrix()
+        for (var r = 0; r < firstCheck.cellMismatches.length; r++) {
+          var mm = firstCheck.cellMismatches[r]
+          var rCol = retryMatrix.columns[mm.colIndex]
+          var rCell = rCol ? rCol.cellsBySid[mm.sid] : null
+          if (rCell && !rCell.disabled && rCell.input && rCell.input.checked !== mm.expected) {
+            triggerCheckboxClick(rCell, mm.expected)
+            appliedCount++
           }
         }
-
-        var footerMismatches = []
-        for (var b = 0; b < diff.bookSummaries.length; b++) {
-          var bs = diff.bookSummaries[b]
-          var liveCol2 = verifyMatrix.columns[bs.colIndex]
-          if (!liveCol2) continue
-          var actualDomCount = liveCol2.checkedCount
-          var liveFooter = liveCol2.footerCount
-          if (
-            actualDomCount !== bs.targetCount ||
-            (liveFooter !== null && liveFooter !== actualDomCount)
-          ) {
-            footerMismatches.push({
-              bookTitle: bs.title,
-              expectedCount: bs.targetCount,
-              actualDomCount: actualDomCount,
-              footerCount: liveFooter,
-            })
-          }
-        }
-
-        return {
-          appliedCount: appliedCount,
-          cellMismatches: cellMismatches,
-          footerMismatches: footerMismatches,
-          ok: cellMismatches.length === 0 && footerMismatches.length === 0,
-        }
+        return sleep(350).then(runVerifyPass)
       })
   }
 
@@ -1648,16 +1740,25 @@
           cxgRosterSids: matrix.rosterSids || [],
           books: booksPayload,
         }
-        if (state.selectedCampaignId) {
-          body.campaignId = state.selectedCampaignId
+        var targetCampaignId = state.selectedCampaignId || loadSavedCampaignId(cxgAuth)
+        if (targetCampaignId) {
+          body.campaignId = targetCampaignId
         }
-        if (cxgAuth.className && !state.selectedCampaignId) {
+        if (cxgAuth.className) {
           body.title = truncate(cxgAuth.className + ' 教材征订', 160)
         }
 
         state.progressText = '正在上传至飞跃…'
         renderDrawerBody()
-        return feiyueApi('POST', '/classes/me/textbooks/sync-cxg', body)
+        return feiyueApi('POST', '/classes/me/textbooks/sync-cxg', body).catch(function (err) {
+          // 若本地缓存的 campaignId 已被删除，自动去掉 campaignId 交由后端幂等匹配
+          if (body.campaignId && err && err.status === 404) {
+            delete body.campaignId
+            state.selectedCampaignId = ''
+            return feiyueApi('POST', '/classes/me/textbooks/sync-cxg', body)
+          }
+          throw err
+        })
       })
       .then(function (detail) {
         var bookCount = detail && Array.isArray(detail.books) ? detail.books.length : matrix.columns.length
@@ -1667,6 +1768,7 @@
             : (matrix.rosterSids || []).length
         if (detail && detail.id) {
           state.selectedCampaignId = detail.id
+          saveCampaignId(cxgAuth, detail.id)
         }
         state.syncResult = {
           ok: true,
@@ -1733,7 +1835,8 @@
           throw new Error('飞跃中还没有教材征订批次，请先点击「1. 同步书单到飞跃」')
         }
 
-        var chosenId = campaignIdOverride || state.selectedCampaignId
+        var cxgAuthNow = getCxgAuth()
+        var chosenId = campaignIdOverride || state.selectedCampaignId || loadSavedCampaignId(cxgAuthNow)
         var exists = items.some(function (it) {
           return it.id === chosenId
         })
@@ -1744,6 +1847,7 @@
           chosenId = (active || items[0]).id
         }
         state.selectedCampaignId = chosenId
+        saveCampaignId(cxgAuthNow, chosenId)
 
         state.progressText = '正在拉取全班勾选矩阵…'
         renderDrawerBody()
@@ -1768,15 +1872,28 @@
       })
   }
 
-  // —— Action 3: 一键更新页面勾选 ——
+  // —— Action 3: 一键更新页面勾选（幂等：执行前实时重算 DOM 差异） ——
   function handleApplyDiff() {
     if (state.busy || !state.diff) return
     state.busy = 'apply'
-    state.progressText = '正在更新页面勾选…'
+    state.progressText = '正在比对当前页面勾选…'
     state.applyResult = null
     renderDrawerBody()
 
     var currentDiff = state.diff
+    if (state.lastPayload) {
+      try {
+        var preMatrix = parseDomMatrix()
+        if (state.lastIndexData) {
+          enrichColumnsWithOrderInfo(preMatrix, state.lastIndexData)
+        }
+        currentDiff = computeDiff(state.lastPayload, preMatrix, state.treatUnrespondedAsNone)
+        state.diff = currentDiff
+      } catch (_) {
+        // fall back to cached diff
+      }
+    }
+
     applyDiffAndVerify(currentDiff, function (doneCol, totalCols) {
       state.progressText = '正在更新页面勾选（第 ' + doneCol + '/' + totalCols + ' 列）…'
       renderDrawerBody()
@@ -1798,7 +1915,12 @@
         if (res.ok) {
           state.applyResult = {
             ok: true,
-            text: '校验通过：页面勾选与飞跃完全一致。请人工核对后点击页面右下角「订单提交」。',
+            text:
+              res.appliedCount > 0
+                ? '已更新 ' +
+                  res.appliedCount +
+                  ' 处勾选并校验通过，与飞跃完全一致。请人工核对后点击页面右下角「订单提交」。'
+                : '校验通过：页面勾选已与飞跃完全一致（0 处变更）。请人工核对后点击页面右下角「订单提交」。',
             details: [],
           }
         } else {

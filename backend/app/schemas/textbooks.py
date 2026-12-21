@@ -295,6 +295,8 @@ class CxgSyncBookPayloadOut(CamelModel):
     id: str
     cxg_col_key: str | None = None
     cxg_book_id: str | None = None
+    cxg_course_book_id: str | None = None
+    isbn: str = ""
     course_name: str
     title: str
     mandatory: bool

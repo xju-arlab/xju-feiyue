@@ -29,6 +29,7 @@ from app.db.models import (
 )
 from app.schemas.textbooks import (
     BatchBookPricesIn,
+    CxgBookIn,
     CxgSyncBookPayloadOut,
     CxgSyncIn,
     CxgSyncPayloadOut,
@@ -521,25 +522,204 @@ async def delete_campaign(db: AsyncSession, campaign: TextbookCampaign) -> None:
     await db.commit()
 
 
+def _norm_key(text: str | None) -> str:
+    if not text:
+        return ""
+    s = text.strip().lower()
+    for ch in (" ", "\t", "\n", "\r", "-", "—", "·", "\uff08", "\uff09", "(", ")", "《", "》"):
+        s = s.replace(ch, "")
+    return s
+
+
+def _norm_course(course_name: str | None) -> str:
+    s = (course_name or "").strip()
+    for suffix in (
+        "\uff08必修\uff09",
+        "(必修)",
+        "\uff08选修\uff09",
+        "(选修)",
+        "\uff08限选\uff09",
+        "(限选)",
+        "\uff08任选\uff09",
+        "(任选)",
+    ):
+        s = s.replace(suffix, "")
+    return _norm_key(s)
+
+
+def _norm_isbn(isbn: str | None) -> str:
+    return "".join(ch for ch in (isbn or "") if ch.isalnum()).upper()
+
+
+async def _find_matching_campaign_for_cxg(
+    db: AsyncSession, class_id: int, body: CxgSyncIn
+) -> TextbookCampaign | None:
+    """Resolve an existing non-archived campaign idempotently for Changxianggu sync."""
+    if body.campaign_id:
+        return await get_campaign_or_404(db, body.campaign_id, class_id)
+
+    stmt = (
+        select(TextbookCampaign)
+        .where(
+            TextbookCampaign.class_id == class_id,
+            TextbookCampaign.stage != "archived",
+        )
+        .order_by(TextbookCampaign.created_at.desc())
+    )
+    candidates = list((await db.execute(stmt)).scalars().all())
+    if not candidates:
+        return None
+
+    # 1) Explicit Changxianggu account match
+    acct = (body.cxg_account or "").strip()
+    if acct:
+        for c in candidates:
+            if (c.cxg_account or "").strip() == acct:
+                return c
+
+    # Preload books & order counts for fingerprint matching
+    cand_ids = [c.id for c in candidates]
+    book_rows = list(
+        (
+            await db.execute(
+                select(TextbookBook).where(TextbookBook.campaign_id.in_(cand_ids))
+            )
+        )
+        .scalars()
+        .all()
+    )
+    books_by_cid: dict[str, list[TextbookBook]] = {cid: [] for cid in cand_ids}
+    for b in book_rows:
+        books_by_cid.setdefault(b.campaign_id, []).append(b)
+
+    order_rows = list(
+        (
+            await db.execute(
+                select(TextbookOrder.campaign_id).where(
+                    TextbookOrder.campaign_id.in_(cand_ids),
+                    TextbookOrder.submitted_at.is_not(None),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    orders_by_cid: dict[str, int] = {}
+    for cid in order_rows:
+        orders_by_cid[cid] = orders_by_cid.get(cid, 0) + 1
+
+    # 2) Book fingerprint overlap (strongest idempotent signal across reloads/renames)
+    in_col_keys = {b.cxg_col_key.strip() for b in body.books if (b.cxg_col_key or "").strip()}
+    in_cb_ids = {
+        b.cxg_course_book_id.strip() for b in body.books if (b.cxg_course_book_id or "").strip()
+    }
+    in_book_ids = {b.cxg_book_id.strip() for b in body.books if (b.cxg_book_id or "").strip()}
+    in_isbns = {_norm_isbn(b.isbn) for b in body.books if _norm_isbn(b.isbn)}
+    in_pairs = {
+        (_norm_key(b.title), _norm_course(b.course_name))
+        for b in body.books
+        if _norm_key(b.title)
+    }
+
+    best_fp: tuple[int, int, int, TextbookCampaign] | None = None
+    for idx, c in enumerate(candidates):
+        c_books = books_by_cid.get(c.id, [])
+        if not c_books:
+            continue
+        strong_hits = 0
+        soft_hits = 0
+        for b in c_books:
+            if (b.cxg_col_key or "").strip() in in_col_keys:
+                strong_hits += 1
+            elif (b.cxg_course_book_id or "").strip() in in_cb_ids:
+                strong_hits += 1
+            elif (b.cxg_book_id or "").strip() in in_book_ids:
+                strong_hits += 1
+            elif _norm_isbn(b.isbn) and _norm_isbn(b.isbn) in in_isbns:
+                soft_hits += 1
+            elif (_norm_key(b.title), _norm_course(b.course_name)) in in_pairs:
+                soft_hits += 1
+        denom = max(1, min(len(c_books), len(body.books)))
+        if strong_hits > 0 or (soft_hits > 0 and soft_hits * 2 >= denom):
+            # Prefer campaign with existing orders, then highest overlap, then newest
+            score = (1 if orders_by_cid.get(c.id, 0) > 0 else 0, strong_hits * 10 + soft_hits, -idx)
+            if best_fp is None or score > best_fp[:3]:
+                best_fp = (score[0], score[1], score[2], c)
+    if best_fp is not None:
+        return best_fp[3]
+
+    # 3) Exact title or semester match among active campaigns
+    in_title = (body.title or "").strip()
+    in_sem = body.semester.strip()
+    if in_title:
+        title_matches = [c for c in candidates if c.title.strip() == in_title]
+        if title_matches:
+            title_matches.sort(key=lambda c: (orders_by_cid.get(c.id, 0) > 0, c.updated_at), reverse=True)
+            return title_matches[0]
+    if in_sem:
+        sem_matches = [c for c in candidates if c.semester.strip() == in_sem]
+        if sem_matches:
+            return sem_matches[0]
+
+    # 4) Reuse an empty collecting shell campaign (e.g. just created via "+ 新建批次")
+    for c in candidates:
+        if c.stage == "collecting" and not books_by_cid.get(c.id):
+            return c
+
+    return None
+
+
+def _match_existing_book(
+    item: CxgBookIn,
+    existing_books: list[TextbookBook],
+    matched_ids: set[str],
+) -> TextbookBook | None:
+    """Multi-tier idempotent book matcher within a campaign."""
+    unmatched = [b for b in existing_books if b.id not in matched_ids]
+    col_key = (item.cxg_col_key or "").strip()
+    if col_key:
+        for b in unmatched:
+            if (b.cxg_col_key or "").strip() == col_key:
+                return b
+
+    cb_id = (item.cxg_course_book_id or "").strip()
+    if cb_id:
+        for b in unmatched:
+            if (b.cxg_course_book_id or "").strip() == cb_id:
+                return b
+
+    c_id = (item.cxg_course_id or "").strip()
+    b_id = (item.cxg_book_id or "").strip()
+    if c_id and b_id:
+        for b in unmatched:
+            if (b.cxg_course_id or "").strip() == c_id and (b.cxg_book_id or "").strip() == b_id:
+                return b
+
+    in_isbn = _norm_isbn(item.isbn)
+    in_course = _norm_course(item.course_name)
+    if in_isbn:
+        isbn_hits = [b for b in unmatched if _norm_isbn(b.isbn) == in_isbn]
+        if len(isbn_hits) == 1:
+            return isbn_hits[0]
+        for b in isbn_hits:
+            if in_course and _norm_course(b.course_name) == in_course:
+                return b
+
+    in_title = _norm_key(item.title)
+    if in_title and in_course:
+        for b in unmatched:
+            if _norm_key(b.title) == in_title and _norm_course(b.course_name) == in_course:
+                return b
+
+    return None
+
+
 async def sync_from_cxg(
     db: AsyncSession, class_id: int, user: User, body: CxgSyncIn
 ) -> TextbookCampaign:
-    campaign: TextbookCampaign | None = None
-    if body.campaign_id:
-        campaign = await get_campaign_or_404(db, body.campaign_id, class_id)
-    elif body.cxg_account:
-        stmt = (
-            select(TextbookCampaign)
-            .where(
-                TextbookCampaign.class_id == class_id,
-                TextbookCampaign.cxg_account == body.cxg_account,
-                TextbookCampaign.stage != "archived",
-            )
-            .order_by(TextbookCampaign.created_at.desc())
-        )
-        campaign = (await db.execute(stmt)).scalars().first()
-
+    campaign = await _find_matching_campaign_for_cxg(db, class_id, body)
     normalized_roster = _normalize_roster_sids(body.cxg_roster_sids)
+    acct = (body.cxg_account or "").strip() or None
 
     if campaign is None:
         title = (body.title or "").strip() or (
@@ -558,19 +738,19 @@ async def sync_from_cxg(
                 if body.discount_note
                 else DEFAULT_DISCOUNT_NOTE
             ),
-            cxg_account=body.cxg_account,
+            cxg_account=acct,
             cxg_roster_sids=normalized_roster,
             created_by_sid=user.sid,
         )
         db.add(campaign)
         await db.flush()
     else:
-        if body.title and body.title.strip():
+        if not campaign.title.strip() and body.title and body.title.strip():
             campaign.title = body.title.strip()
         if body.semester.strip():
             campaign.semester = body.semester.strip()
-        if body.cxg_account:
-            campaign.cxg_account = body.cxg_account
+        if acct:
+            campaign.cxg_account = acct
         if body.discount_note:
             campaign.discount_note = body.discount_note.strip()
         if body.platform_deadline_at is not None:
@@ -583,6 +763,7 @@ async def sync_from_cxg(
 
     existing_books = await _load_books(db, campaign.id)
     by_col_key = {b.cxg_col_key: b for b in existing_books if b.cxg_col_key}
+    matched_ids: set[str] = set()
 
     # Concurrently fetch & convert external Changxianggu covers into local WebP + thumb.
     cached_covers = await asyncio.gather(
@@ -590,7 +771,9 @@ async def sync_from_cxg(
     )
 
     for idx, (item, cached_cover_url) in enumerate(zip(body.books, cached_covers, strict=True)):
-        existing = by_col_key.get(item.cxg_col_key)
+        existing = by_col_key.get(item.cxg_col_key) if item.cxg_col_key else None
+        if existing is None:
+            existing = _match_existing_book(item, existing_books, matched_ids)
         disc = infer_discount_rate(item.course_name, item.title, item.discount_rate)
         if existing is None:
             new_book = TextbookBook(
@@ -616,8 +799,15 @@ async def sync_from_cxg(
                 mandatory=item.mandatory,
             )
             db.add(new_book)
-            by_col_key[item.cxg_col_key] = new_book
+            existing_books.append(new_book)
+            matched_ids.add(new_book.id)
+            if item.cxg_col_key:
+                by_col_key[item.cxg_col_key] = new_book
         else:
+            matched_ids.add(existing.id)
+            if item.cxg_col_key:
+                existing.cxg_col_key = item.cxg_col_key
+                by_col_key[item.cxg_col_key] = existing
             existing.sort_order = idx
             existing.cxg_book_id = item.cxg_book_id or existing.cxg_book_id
             existing.cxg_course_id = item.cxg_course_id or existing.cxg_course_id
@@ -634,7 +824,11 @@ async def sync_from_cxg(
                 existing.author = item.author.strip()
             if item.edition.strip():
                 existing.edition = item.edition.strip()
-            if cached_cover_url:
+            if cached_cover_url and not (
+                existing.official_cover_url
+                and "/uploads/textbooks/" in existing.official_cover_url
+                and "/uploads/textbooks/" not in cached_cover_url
+            ):
                 existing.official_cover_url = cached_cover_url
             if item.sample_pdf_url:
                 existing.sample_pdf_url = item.sample_pdf_url
@@ -1122,6 +1316,8 @@ async def build_cxg_sync_payload(
                 id=b.id,
                 cxg_col_key=b.cxg_col_key,
                 cxg_book_id=b.cxg_book_id,
+                cxg_course_book_id=b.cxg_course_book_id,
+                isbn=b.isbn,
                 course_name=b.course_name,
                 title=b.title,
                 mandatory=b.mandatory,
