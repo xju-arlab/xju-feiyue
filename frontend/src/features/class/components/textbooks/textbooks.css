@@ -576,9 +576,8 @@
 }
 
 .tb-cover-md {
-  width: 64px;
-  height: 86px;
-  box-shadow: 0 2px 6px rgba(15, 15, 15, 0.07);
+  width: 54px;
+  height: 72px;
 }
 
 .tb-cover-lg {
@@ -656,63 +655,90 @@
   white-space: nowrap;
 }
 
-/* === Selection Book Cards (Click-Anywhere Editorial Layout) === */
+/* === Selection View (Pure Feiyue Notion Flat Hairline List) === */
+
+.tb-selection-wrap {
+  display: flex;
+  flex-direction: column;
+}
+
+.tb-quiet-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.tb-quiet-note-icon {
+  flex-shrink: 0;
+  color: var(--color-text-faint);
+}
+
+.tb-quiet-deadline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--color-text);
+}
+
+.tb-quiet-extra-notice {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border-left: 2px solid var(--line-strong);
+  background: var(--color-bg-subtle);
+  font-size: 12.5px;
+  color: var(--color-text);
+}
 
 .tb-book-list {
-  display: grid;
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .tb-book-card {
   position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: stretch;
-  gap: 16px;
-  padding: 15px 18px;
+  grid-template-columns: 20px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 10px;
   background: var(--color-bg);
-  border: 1px solid var(--color-border);
   cursor: pointer;
   user-select: none;
-  transition:
-    border-color var(--transition),
-    background var(--transition),
-    box-shadow var(--transition);
+  transition: background var(--transition);
+}
+
+.tb-book-card + .tb-book-card {
+  border-top: 1px solid var(--color-border);
 }
 
 .tb-book-card.is-disabled {
   cursor: default;
 }
 
-.tb-book-card.is-unselected:not(.is-disabled):hover {
-  border-color: rgba(15, 123, 108, 0.42);
-  background: #fcfcfb;
-  box-shadow: 0 2px 10px rgba(15, 15, 15, 0.05);
-}
-
-.tb-book-card.is-unselected:not(.is-disabled):hover .tb-book-check-dot {
-  border-color: var(--cat-tools);
+.tb-book-card:not(.is-disabled):hover {
+  background: var(--color-bg-subtle);
 }
 
 .tb-book-card.is-selected {
-  border-color: rgba(15, 123, 108, 0.45);
-  background: rgba(15, 123, 108, 0.028);
-  box-shadow:
-    inset 3px 0 0 var(--cat-tools),
-    0 1px 3px rgba(15, 123, 108, 0.06);
+  background: rgba(55, 53, 47, 0.022);
 }
 
 .tb-book-card.is-selected:not(.is-disabled):hover {
-  border-color: rgba(15, 123, 108, 0.68);
-  background: rgba(15, 123, 108, 0.045);
-  box-shadow:
-    inset 3px 0 0 var(--cat-tools),
-    0 3px 10px rgba(15, 123, 108, 0.09);
+  background: var(--color-bg-subtle);
 }
 
 .tb-book-card:focus-visible {
-  outline: 2px solid var(--cat-tools);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-link);
+  outline-offset: -2px;
 }
 
 .tb-book-body {
@@ -720,7 +746,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .tb-book-title-row {
@@ -738,7 +764,7 @@
 }
 
 .tb-course-name {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--color-text-muted);
 }
@@ -750,7 +776,7 @@
 
 .tb-book-title {
   margin: 0;
-  font: 600 15.5px/1.38 var(--font-serif);
+  font: 600 15px/1.38 var(--font-serif);
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
@@ -758,11 +784,11 @@
 .tb-book-edition {
   display: inline-flex;
   align-items: center;
-  padding: 1px 6px;
+  padding: 0 5px;
   border-radius: 4px;
   background: var(--color-bg-subtle);
   border: 1px solid var(--color-border);
-  font: 500 11px/1.4 var(--font-sans);
+  font: 500 11px/1.5 var(--font-sans);
   color: var(--color-text-muted);
 }
 
@@ -779,9 +805,9 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1px 6px;
+  padding: 0 5px;
   border-radius: 4px;
-  background: var(--color-bg);
+  background: transparent;
   border: 1px solid var(--color-border);
   font-size: 11px;
   color: var(--color-text-muted);
@@ -811,9 +837,9 @@
   align-items: flex-start;
   gap: 6px;
   margin-top: 2px;
-  padding: 5px 8px;
-  border-radius: 5px;
-  background: rgba(217, 115, 13, 0.09);
+  padding: 4px 8px;
+  border-radius: 4px;
+  background: var(--tag-course-bg);
   color: var(--cat-course);
   font-size: 11.5px;
   line-height: 1.45;
@@ -828,50 +854,52 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  justify-content: space-between;
-  gap: 8px;
-  min-width: 124px;
+  justify-content: center;
+  gap: 6px;
+  min-width: 116px;
   text-align: right;
 }
 
 .tb-book-check-wrap {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: center;
 }
 
 .tb-book-check-dot {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
+  width: 17px;
+  height: 17px;
+  border-radius: 4px;
   border: 1.5px solid var(--line-strong);
   background: var(--color-bg);
-  color: #ffffff;
-  transition:
-    border-color var(--transition),
-    background var(--transition),
-    transform 120ms ease;
+  color: var(--color-bg);
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.tb-book-card:not(.is-disabled):hover .tb-book-check-dot:not(.is-checked) {
+  border-color: var(--color-text-muted);
 }
 
 .tb-book-check-dot.is-checked {
-  border-color: var(--cat-tools);
-  background: var(--cat-tools);
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-bg);
 }
 
 .tb-book-check-dot.is-locked {
-  border-color: var(--cat-course);
-  background: var(--tag-course-bg);
-  color: var(--cat-course);
+  border-color: var(--line-strong);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
 }
 
 .tb-price-box {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 2px;
+  gap: 1px;
 }
 
 .tb-price-label {
@@ -880,9 +908,9 @@
 }
 
 .tb-price-main {
-  font-size: 16.5px;
-  font-weight: 650;
-  line-height: 1.2;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
   color: var(--color-text);
 }
 
@@ -898,18 +926,21 @@
   font-size: 11px;
 }
 
-/* === Bottom Submit Bar === */
+/* === Bottom Submit Bar (Flush Notion Sticky Footer) === */
 
 .tb-submit-bar {
   position: sticky;
-  bottom: 14px;
+  bottom: 0;
   z-index: 15;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 12px 16px;
-  border-color: var(--line-strong);
+  padding: 14px 4px;
+  margin-top: 2px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(6px);
+  border-top: 1px solid var(--color-border);
 }
 
 .tb-submit-summary {
@@ -1086,13 +1117,14 @@
 
 .tb-inline-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: 4px 10px;
 }
 
 .tb-inline-meta {
   font-size: 12px;
+  line-height: 1.4;
   color: var(--color-text-muted);
 }
 
@@ -1693,7 +1725,7 @@
   gap: 8px;
 }
 
-/* === Compact 3-Mode Bar === */
+/* === Flat Notion Mode Toolbar (matches homework.css .hw-view-switch) === */
 
 .tb-mode-bar {
   display: flex;
@@ -1701,7 +1733,7 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px 16px;
-  padding: 12px 16px;
+  padding: 8px 0 12px;
 }
 
 .tb-mode-bar-left {
@@ -1711,12 +1743,18 @@
   gap: 8px;
 }
 
+.tb-mode-bar-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
 .tb-mode-seg {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   padding: 3px;
-  border-radius: var(--radius-sm);
+  border-radius: 6px;
   background: var(--color-bg-subtle);
   border: 1px solid var(--color-border);
 }
@@ -1726,39 +1764,32 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  padding: 6px 14px;
-  border-radius: 5px;
+  padding: 5px 12px;
+  border-radius: 4px;
   border: 1px solid transparent;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--color-text-muted);
   cursor: pointer;
   transition:
     background var(--transition),
-    border-color var(--transition),
-    color var(--transition),
-    box-shadow var(--transition);
+    color var(--transition);
 }
 
 .tb-mode-seg-btn:hover:not(:disabled):not(.is-active) {
-  background: rgba(255, 255, 255, 0.78);
   color: var(--color-text);
 }
 
 .tb-mode-seg-btn.is-active {
   background: var(--color-bg);
-  border-color: rgba(15, 123, 108, 0.35);
+  border-color: var(--color-border);
   color: var(--color-text);
   font-weight: 600;
-  box-shadow: 0 1px 3px rgba(15, 15, 15, 0.07);
-}
-
-.tb-mode-seg-btn.is-active svg {
-  color: var(--cat-tools);
+  box-shadow: var(--shadow-card);
 }
 
 .tb-mode-seg-btn:disabled {
-  opacity: 0.55;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
@@ -1775,67 +1806,58 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 9px 10px;
+  padding: 8px 10px;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
+  border-radius: 6px;
   background: var(--color-bg);
   color: var(--color-text-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   transition:
     background var(--transition),
     border-color var(--transition),
-    color var(--transition),
-    box-shadow var(--transition);
+    color var(--transition);
 }
 
 .tb-stage-step:not(.is-active):hover:not(:disabled) {
-  border-color: rgba(15, 123, 108, 0.45);
-  background: #fcfcfb;
+  border-color: var(--line-strong);
+  background: var(--color-bg-subtle);
   color: var(--color-text);
-  box-shadow: 0 1px 4px rgba(15, 15, 15, 0.05);
-}
-
-.tb-stage-step:not(.is-active):hover:not(:disabled) .tb-stage-num {
-  background: var(--tag-tools-bg);
-  color: var(--cat-tools);
 }
 
 .tb-stage-step.is-active {
-  border-color: var(--cat-tools);
-  background: var(--cat-tools);
-  color: #ffffff;
+  border-color: var(--color-text);
+  background: var(--color-text);
+  color: var(--color-bg);
   font-weight: 600;
-  box-shadow: 0 1px 4px rgba(15, 123, 108, 0.22);
 }
 
 .tb-stage-step.is-active:hover:not(:disabled) {
-  border-color: #0c685b;
-  background: #0c685b;
-  color: #ffffff;
+  border-color: var(--color-text);
+  background: color-mix(in srgb, var(--color-text) 90%, black);
+  color: var(--color-bg);
 }
 
 .tb-stage-step:focus-visible {
-  outline: 2px solid var(--cat-tools);
+  outline: 2px solid var(--color-link);
   outline-offset: 2px;
 }
 
 .tb-stage-num {
   display: inline-grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   border-radius: 999px;
   background: var(--color-bg-subtle);
   color: var(--color-text-muted);
   font-size: 11px;
-  transition: background var(--transition), color var(--transition);
 }
 
 .tb-stage-step.is-active .tb-stage-num {
-  background: rgba(255, 255, 255, 0.24);
-  color: #ffffff;
+  background: rgba(255, 255, 255, 0.22);
+  color: var(--color-bg);
 }
 
 .tb-sticky-col {
@@ -2112,19 +2134,18 @@
   }
 
   .tb-book-card {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: 18px auto minmax(0, 1fr);
     gap: 10px 12px;
-    padding: 13px;
+    padding: 12px 6px;
   }
 
   .tb-book-aside {
-    grid-column: 1 / -1;
-    flex-direction: row-reverse;
+    grid-column: 2 / -1;
+    flex-direction: row;
     align-items: center;
     justify-content: space-between;
     min-width: 0;
-    padding-top: 9px;
-    border-top: 1px solid var(--color-border);
+    padding-top: 6px;
     text-align: left;
   }
 

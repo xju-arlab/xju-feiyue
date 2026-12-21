@@ -158,46 +158,39 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
   }
 
   return (
-    <div className="tb-stack">
-      {/* Compact Single-line Disclaimer & Deadlines */}
-      <div className="tb-callout tb-callout-info" role="note">
-        <Info size={15} className="tb-callout-icon" aria-hidden />
-        <div className="tb-callout-body">
-          <p className="tb-callout-main">
-            价格仅供参考（除思政外约 78 折），以发书实际结算为准；截止后原则上不可退换。
-          </p>
-          {campaign.notice && <p className="tb-callout-notice">{campaign.notice}</p>}
-          {(campaign.deadlineAt || campaign.platformDeadlineAt) && (
-            <div className="tb-deadline-row">
-              {campaign.deadlineAt && (
-                <span className="tb-deadline-chip">
-                  <CalendarClock size={13} aria-hidden />
-                  班内截止：{formatDateTime(campaign.deadlineAt)}
-                </span>
-              )}
-              {campaign.platformDeadlineAt && (
-                <span className="tb-deadline-chip">
-                  <CalendarClock size={13} aria-hidden />
-                  平台截止：{formatDateTime(campaign.platformDeadlineAt)}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
+    <div className="tb-selection-wrap">
+      {/* Quiet Single-line Notice & Deadlines */}
+      <div className="tb-quiet-note" role="note">
+        <Info size={13} className="tb-quiet-note-icon" aria-hidden />
+        <span>价格仅供参考（除思政外约 78 折），以发书实际结算为准；截止后原则上不可退换。</span>
+        {campaign.deadlineAt && (
+          <span className="tb-quiet-deadline">
+            <CalendarClock size={12} aria-hidden />
+            班内截止 {formatDateTime(campaign.deadlineAt)}
+          </span>
+        )}
+        {campaign.platformDeadlineAt && (
+          <span className="tb-quiet-deadline">
+            <CalendarClock size={12} aria-hidden />
+            平台截止 {formatDateTime(campaign.platformDeadlineAt)}
+          </span>
+        )}
       </div>
+
+      {campaign.notice && <p className="tb-quiet-extra-notice">{campaign.notice}</p>}
 
       {/* Lock Banner */}
       {isLockedForStudent && (
         <div className="tb-callout tb-callout-amber" role="status">
-          <Lock size={15} className="tb-callout-icon" aria-hidden />
+          <Lock size={14} className="tb-callout-icon" aria-hidden />
           <div className="tb-callout-body">当前已锁单，如需修改请联系班委。</div>
         </div>
       )}
 
-      {/* Compact 3-Mode Bar: all (disabled if electives) / partial / none */}
-      <section className="tb-card tb-mode-bar" aria-label="选书方式">
+      {/* Flat Notion Mode Toolbar */}
+      <div className="tb-mode-bar" aria-label="选书方式">
         <div className="tb-mode-bar-left">
-          <span className="tb-section-title">订购方式</span>
+          <span className="tb-mode-bar-title">订购方式</span>
           {myOrder.responded ? (
             <span className="tb-tag tb-tag-green">
               {ORDER_MODE_LABELS[myOrder.mode ?? 'partial']} · {myOrder.bookIds.length} 本
@@ -205,7 +198,7 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
           ) : (
             <span className="tb-tag tb-tag-muted">未填报</span>
           )}
-          {hasElectives && <span className="tb-tag tb-tag-blue">含选修 · 禁用全订防误买</span>}
+          {hasElectives && <span className="tb-tag tb-tag-subtle">含选修 · 禁用全订</span>}
           {mandatoryIds.size > 0 && mode === 'none' && (
             <span className="tb-tag tb-tag-amber">含 {mandatoryIds.size} 本统一必订</span>
           )}
@@ -230,13 +223,12 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
                 className={`tb-mode-seg-btn ${active ? 'is-active' : ''}`}
                 onClick={() => handleSelectMode(opt.value)}
               >
-                {active && <Check size={13} strokeWidth={2.5} aria-hidden />}
                 <span>{opt.label}</span>
               </button>
             )
           })}
         </div>
-      </section>
+      </div>
 
       {/* Book List */}
       {books.length === 0 ? (
@@ -266,7 +258,7 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
                 aria-checked={checked}
                 aria-disabled={cardDisabled || undefined}
                 tabIndex={cardDisabled ? -1 : 0}
-                className={`tb-card tb-book-card ${checked ? 'is-selected' : 'is-unselected'} ${
+                className={`tb-book-card ${checked ? 'is-selected' : 'is-unselected'} ${
                   cardDisabled ? 'is-disabled' : ''
                 }`}
                 onClick={() => {
@@ -280,6 +272,20 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
                   }
                 }}
               >
+                <div className="tb-book-check-wrap" aria-hidden>
+                  <span
+                    className={`tb-book-check-dot ${checked ? 'is-checked' : ''} ${
+                      book.mandatory ? 'is-locked' : ''
+                    }`}
+                  >
+                    {book.mandatory ? (
+                      <Lock size={10} strokeWidth={2.2} />
+                    ) : checked ? (
+                      <Check size={11} strokeWidth={2.8} />
+                    ) : null}
+                  </span>
+                </div>
+
                 <BookCoverThumb book={book} size="md" onPreview={onPreview} />
 
                 <div className="tb-book-body">
@@ -343,20 +349,6 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
                 </div>
 
                 <div className="tb-book-aside">
-                  <div className="tb-book-check-wrap" aria-hidden>
-                    <span
-                      className={`tb-book-check-dot ${checked ? 'is-checked' : ''} ${
-                        book.mandatory ? 'is-locked' : ''
-                      }`}
-                    >
-                      {book.mandatory ? (
-                        <Lock size={11} strokeWidth={2.2} />
-                      ) : checked ? (
-                        <Check size={12} strokeWidth={2.6} />
-                      ) : null}
-                    </span>
-                  </div>
-
                   {book.finalPrice !== null ? (
                     <div className="tb-price-box">
                       <strong className="tb-price-main tb-text-green tb-mono">
@@ -426,9 +418,9 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
         </div>
       )}
 
-      {/* Bottom Sticky Summary & Submit */}
+      {/* Flush Notion Sticky Footer */}
       {books.length > 0 && (
-        <div className="tb-card tb-submit-bar">
+        <div className="tb-submit-bar">
           <div className="tb-submit-summary">
             <div className="tb-submit-counts">
               <span>
