@@ -211,7 +211,7 @@ export function ManagePanel({
         <div className="tb-ddl-inline-editor">
           <span className="tb-ddl-inline-label">
             <CalendarClock size={13} aria-hidden />
-            班内选书截止（北京时间）
+            班内选书截止
           </span>
           <input
             type="datetime-local"
