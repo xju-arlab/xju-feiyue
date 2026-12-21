@@ -102,7 +102,9 @@ export function CampaignFormDialog({ open, onOpenChange, campaign, onCreated }: 
 
           <div className="tb-form-grid-2">
             <label>
-              班内选书截止 <span className="tb-muted">（到点自动锁单）</span>
+              <span className="tb-label-row">
+                班内选书截止 <small className="tb-muted">到点锁单</small>
+              </span>
               <input
                 type="datetime-local"
                 value={deadline}
@@ -110,7 +112,9 @@ export function CampaignFormDialog({ open, onOpenChange, campaign, onCreated }: 
               />
             </label>
             <label>
-              平台提交截止 <span className="tb-muted">（展示提醒）</span>
+              <span className="tb-label-row">
+                平台提交截止 <small className="tb-muted">展示提醒</small>
+              </span>
               <input
                 type="datetime-local"
                 value={platformDeadline}
@@ -130,7 +134,9 @@ export function CampaignFormDialog({ open, onOpenChange, campaign, onCreated }: 
           </label>
 
           <label>
-            选书公告 / 班委提醒 <span className="tb-muted">（可选）</span>
+            <span className="tb-label-row">
+              选书公告 <small className="tb-muted">选填</small>
+            </span>
             <textarea
               rows={3}
               value={notice}
@@ -142,7 +148,9 @@ export function CampaignFormDialog({ open, onOpenChange, campaign, onCreated }: 
 
           {isEdit && (
             <label>
-              收款说明 <span className="tb-muted">（显示在缴费页）</span>
+              <span className="tb-label-row">
+                收款说明 <small className="tb-muted">显示在缴费页</small>
+              </span>
               <input
                 value={paymentNote}
                 onChange={(e) => setPaymentNote(e.target.value)}

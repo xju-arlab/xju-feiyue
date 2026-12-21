@@ -99,13 +99,13 @@ export function ManagePanel({
 
   async function handleCopyUnresponded() {
     if (unrespondedMembers.length === 0) {
-      toast.info('全班已全部表态，没有未表态同学')
+      toast.info('全班已全部填报，没有未填报同学')
       return
     }
-    const text = `【${campaign.title}】尚未完成选书表态的同学（共 ${unrespondedMembers.length} 人）：\n${unrespondedMembers
+    const text = `【${campaign.title}】尚未完成选书填报的同学（共 ${unrespondedMembers.length} 人）：\n${unrespondedMembers
       .map((m) => `${m.name}（${m.sid}）`)
       .join('、')}`
-    await copyText(text, `已复制 ${unrespondedMembers.length} 位未表态同学名单`)
+    await copyText(text, `已复制 ${unrespondedMembers.length} 位未填报同学名单`)
   }
 
   async function handleExportSelection() {
@@ -141,17 +141,17 @@ export function ManagePanel({
       {/* Campaign Stage & Settings */}
       <section className="tb-card tb-console-section" aria-label="批次阶段与设置">
         <div className="tb-console-head">
-          <div>
+          <div className="tb-inline-head">
             <h2 className="tb-section-title">流程阶段控制</h2>
-            <p className="tb-section-sub">
+            <span className="tb-inline-meta">
               {campaign.semester ? `${campaign.semester} · ` : ''}
               {campaign.deadlineAt
                 ? `班内截止 ${formatDateTime(campaign.deadlineAt)}`
-                : '未设置班内截止时间'}
+                : '未设截止'}
               {campaign.platformDeadlineAt
                 ? ` · 平台截止 ${formatDateTime(campaign.platformDeadlineAt)}`
                 : ''}
-            </p>
+            </span>
           </div>
           <div className="tb-console-actions">
             <button type="button" className="tb-btn tb-btn-sm" onClick={onEditCampaign}>
@@ -194,12 +194,9 @@ export function ManagePanel({
       {/* Book Catalog Management */}
       <section className="tb-card tb-console-section" aria-label="书目管理">
         <div className="tb-console-head">
-          <div>
-            <h2 className="tb-section-title">
-              教材书目（<span className="tb-mono">{campaign.books.length}</span> 本）
-            </h2>
-            <p className="tb-section-sub">可手动增改教材或批量维护最终结算单价。</p>
-          </div>
+          <h2 className="tb-section-title">
+            教材书目（<span className="tb-mono">{campaign.books.length}</span> 本）
+          </h2>
           <div className="tb-console-actions">
             <button type="button" className="tb-btn tb-btn-sm" onClick={onOpenBatchPrices}>
               批量录入最终单价
@@ -293,14 +290,14 @@ export function ManagePanel({
       {/* Full Member Selection Matrix */}
       <section className="tb-card tb-console-section" aria-label="全班选书意愿总表">
         <div className="tb-console-head">
-          <div>
-            <h2 className="tb-section-title">全班选书意愿矩阵</h2>
-            <p className="tb-section-sub tb-mono">
-              已表态 {campaign.selectionStats.respondedCount}/{campaign.selectionStats.totalMembers}{' '}
+          <div className="tb-inline-head">
+            <h2 className="tb-section-title">全班选书矩阵</h2>
+            <span className="tb-inline-meta tb-mono">
+              已填报 {campaign.selectionStats.respondedCount}/{campaign.selectionStats.totalMembers}{' '}
               · 全部订 {campaign.selectionStats.allCount} · 部分订{' '}
-              {campaign.selectionStats.partialCount} · 全部不订 {campaign.selectionStats.noneCount}{' '}
-              · 未表态 {campaign.selectionStats.unrespondedCount}
-            </p>
+              {campaign.selectionStats.partialCount} · 不订 {campaign.selectionStats.noneCount} ·
+              未填报 {campaign.selectionStats.unrespondedCount}
+            </span>
           </div>
           <div className="tb-console-actions">
             <button
@@ -309,7 +306,7 @@ export function ManagePanel({
               onClick={() => void handleCopyUnresponded()}
             >
               <Copy size={13} aria-hidden />
-              复制未表态名单 ({unrespondedMembers.length})
+              复制未填报名单 ({unrespondedMembers.length})
             </button>
             <button
               type="button"
@@ -328,8 +325,8 @@ export function ManagePanel({
             {(
               [
                 ['all', `全部 (${members.length})`],
-                ['unresponded', `未表态 (${campaign.selectionStats.unrespondedCount})`],
-                ['responded', `已表态 (${campaign.selectionStats.respondedCount})`],
+                ['unresponded', `未填报 (${campaign.selectionStats.unrespondedCount})`],
+                ['responded', `已填报 (${campaign.selectionStats.respondedCount})`],
                 ['outside_cxg', `畅想谷名单外 (${outsideCxgCount})`],
               ] as const
             ).map(([key, label]) => (
@@ -360,7 +357,7 @@ export function ManagePanel({
             <thead>
               <tr>
                 <th className="tb-sticky-col">同学</th>
-                <th>表态</th>
+                <th>状态</th>
                 <th>本数</th>
                 {campaign.books.map((b, i) => (
                   <th key={b.id} title={`${b.courseName} - ${b.title}`} className="tb-matrix-book-th">
@@ -402,7 +399,7 @@ export function ManagePanel({
                           {ORDER_MODE_LABELS[m.mode]}
                         </span>
                       ) : (
-                        <span className="tb-tag tb-tag-amber">未表态</span>
+                        <span className="tb-tag tb-tag-amber">未填报</span>
                       )}
                     </td>
                     <td className="tb-mono">{m.bookIds.length}</td>

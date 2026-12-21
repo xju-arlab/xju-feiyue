@@ -2112,16 +2112,16 @@
         )
       }
 
-      // 告警 1：飞跃未表态同学
+      // 告警 1：飞跃未填报同学
       if (d.unrespondedList.length > 0) {
         var policyHint = d.treatUnrespondedAsNone
-          ? '已开启「未表态按不订处理」：未表态同学将被取消勾选。'
-          : '默认跳过未表态同学（保留畅想谷原有勾选，不会误清空）。'
+          ? '已开启「未填报按不订处理」：未填报同学将被取消勾选。'
+          : '默认跳过未填报同学（保留畅想谷原有勾选，不会误清空）。'
         reportBox.appendChild(
           el('div', { className: 'fy-cxg-warn-box' }, [
             el('div', {
               className: 'fy-cxg-warn-hd',
-              text: '飞跃未表态同学（' + d.unrespondedList.length + ' 人）',
+              text: '飞跃未填报同学（' + d.unrespondedList.length + ' 人）',
             }),
             el('div', { style: { color: C.muted, fontSize: '11px' }, text: policyHint }),
             el(
@@ -2145,7 +2145,7 @@
                   recomputeDiffFromCache()
                 },
               }),
-              el('span', { text: '未表态按不订处理' }),
+              el('span', { text: '未填报按不订处理' }),
             ]),
           ])
         )

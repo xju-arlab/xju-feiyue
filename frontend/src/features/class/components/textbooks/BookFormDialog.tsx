@@ -205,7 +205,9 @@ export function BookFormDialog({ open, onOpenChange, campaignId, book }: Props) 
 
           <div className="tb-form-grid-3">
             <label>
-              预估定价 (元) <span className="tb-muted">0=暂未定价</span>
+              <span className="tb-label-row">
+                预估定价 (元) <small className="tb-muted">0=暂未定价</small>
+              </span>
               <input
                 type="number"
                 step="0.01"
@@ -215,7 +217,9 @@ export function BookFormDialog({ open, onOpenChange, campaignId, book }: Props) 
               />
             </label>
             <label>
-              折扣率 <span className="tb-muted">0.78 / 1</span>
+              <span className="tb-label-row">
+                折扣率 <small className="tb-muted">0.78 / 1</small>
+              </span>
               <input
                 type="number"
                 step="0.01"
@@ -226,7 +230,9 @@ export function BookFormDialog({ open, onOpenChange, campaignId, book }: Props) 
               />
             </label>
             <label>
-              最终结算单价 <span className="tb-muted">（发书后填）</span>
+              <span className="tb-label-row">
+                最终结算单价 <small className="tb-muted">发书后填</small>
+              </span>
               <input
                 type="number"
                 step="0.01"
@@ -241,7 +247,9 @@ export function BookFormDialog({ open, onOpenChange, campaignId, book }: Props) 
           {!isEdit && (
             <div className="tb-form-grid-2">
               <label>
-                官方封面链接 <span className="tb-muted">（选填）</span>
+                <span className="tb-label-row">
+                  官方封面链接 <small className="tb-muted">选填</small>
+                </span>
                 <input
                   value={officialCoverUrl}
                   onChange={(e) => setOfficialCoverUrl(e.target.value)}
@@ -250,7 +258,9 @@ export function BookFormDialog({ open, onOpenChange, campaignId, book }: Props) 
                 />
               </label>
               <label>
-                样章 PDF 链接 <span className="tb-muted">（选填）</span>
+                <span className="tb-label-row">
+                  样章 PDF 链接 <small className="tb-muted">选填</small>
+                </span>
                 <input
                   value={samplePdfUrl}
                   onChange={(e) => setSamplePdfUrl(e.target.value)}
@@ -262,7 +272,9 @@ export function BookFormDialog({ open, onOpenChange, campaignId, book }: Props) 
           )}
 
           <label>
-            换版 / 实到说明 <span className="tb-muted">（选填，会在选书与领书页醒目提示）</span>
+            <span className="tb-label-row">
+              换版 / 实到说明 <small className="tb-muted">选填 · 醒目提示</small>
+            </span>
             <input
               value={editionChangeNote}
               onChange={(e) => setEditionChangeNote(e.target.value)}

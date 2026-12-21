@@ -94,15 +94,17 @@ export function PickupPanel({ campaign, onPreview }: Props) {
 
       {/* Student "我的领书单" */}
       <section className="tb-card tb-pickup-mine" aria-label="我的领书单">
-        <div className="tb-pickup-head">
-          <div>
+        <div
+          className={`tb-pickup-head ${myOrderedBooks.length === 0 ? 'is-single-row' : ''}`}
+        >
+          <div className="tb-inline-head">
             <h2 className="tb-section-title">
               <PackageCheck size={17} aria-hidden />
               我的领书单
             </h2>
-            <p className="tb-section-sub">
-              现场领书时可点击封面查看大图核对实书外观；优先展示班委上传的到书实拍封面。
-            </p>
+            {myOrderedBooks.length === 0 && (
+              <span className="tb-inline-meta">暂无需领取教材</span>
+            )}
           </div>
           {myOrderedBooks.length > 0 && (
             <div className="tb-pickup-counter tb-mono">
@@ -111,9 +113,7 @@ export function PickupPanel({ campaign, onPreview }: Props) {
           )}
         </div>
 
-        {myOrderedBooks.length === 0 ? (
-          <p className="tb-muted tb-pay-exempt">你本次没有需要领取的教材。</p>
-        ) : (
+        {myOrderedBooks.length > 0 && (
           <div className="tb-pickup-grid">
             {myOrderedBooks.map((book) => {
               const picked = myPickedSet.has(book.id)
@@ -166,12 +166,12 @@ export function PickupPanel({ campaign, onPreview }: Props) {
           {/* Per-book inventory & actual cover upload */}
           <section className="tb-card tb-console-section" aria-label="书目到书与实拍封面">
             <div className="tb-console-head">
-              <div>
-                <h2 className="tb-section-title">书目发书进度 & 实拍封面上传</h2>
-                <p className="tb-section-sub tb-mono">
-                  全班总计 {pickupStats.pickedUpCopies} / {pickupStats.totalCopies} 册已领 ·{' '}
-                  {pickupStats.studentsFullyPickedUp} / {pickupStats.studentsWithBooks} 人全套领齐
-                </p>
+              <div className="tb-inline-head">
+                <h2 className="tb-section-title">书目发书进度 & 实拍封面</h2>
+                <span className="tb-inline-meta tb-mono">
+                  {pickupStats.pickedUpCopies}/{pickupStats.totalCopies} 册已领 ·{' '}
+                  {pickupStats.studentsFullyPickedUp}/{pickupStats.studentsWithBooks} 人领齐
+                </span>
               </div>
               <button
                 type="button"

@@ -747,8 +747,14 @@ async def upsert_student_order(
     books = await _load_books(db, campaign.id)
     valid_ids = {b.id for b in books}
     mandatory_ids = {b.id for b in books if b.mandatory}
+    has_electives = any("选" in b.course_type for b in books)
 
     if body.mode == "all":
+        if not is_committee_override and has_electives:
+            raise HTTPException(
+                status_code=400,
+                detail="本批次包含选修书目，已禁用「全部订」，请使用「部分订」逐本勾选",  # noqa: RUF001
+            )
         chosen_ids = set(valid_ids)
     elif body.mode == "none":
         chosen_ids = set(mandatory_ids)
@@ -1123,7 +1129,7 @@ MODE_LABELS = {
     "all": "全部订",
     "partial": "部分订",
     "none": "全部不订",
-    None: "未表态",
+    None: "未填报",
 }
 
 PAY_LABELS = {
@@ -1213,7 +1219,7 @@ async def build_export_csv(
             writer.writerow(row)
         fname = f"{campaign.title}_发书核对表.csv"
     else:
-        header = ["学号", "姓名", "表态", "订购本数"] + [
+        header = ["学号", "姓名", "选书状态", "订购本数"] + [
             f"{b.title}" for b in books
         ] + ["预估参考(元)", "学生备注", "签字确认"]
         writer.writerow(header)
@@ -1222,14 +1228,14 @@ async def build_export_csv(
             row = [
                 m.sid,
                 m.name,
-                MODE_LABELS.get(m.mode, "未表态"),
+                MODE_LABELS.get(m.mode, "未填报"),
                 len(ordered),
             ]
             for b in books:
                 row.append("√" if b.id in ordered else "")
             row.extend([f"{m.estimated_total:.2f}", m.student_note, ""])
             writer.writerow(row)
-        summary_row: list[object] = ["合计", f"已表态 {detail.selection_stats.responded_count}/{detail.selection_stats.total_members}", "", detail.pickup_stats.total_copies]
+        summary_row: list[object] = ["合计", f"已填报 {detail.selection_stats.responded_count}/{detail.selection_stats.total_members}", "", detail.pickup_stats.total_copies]
         for b in books:
             summary_row.append(b.selected_count)
         summary_row.extend([f"{detail.payment_stats.estimated_class_total:.2f}", "", ""])

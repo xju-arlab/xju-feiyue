@@ -58,8 +58,14 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
     () => new Set(books.filter((b) => b.mandatory).map((b) => b.id)),
     [books],
   )
+  const hasElectives = useMemo(
+    () => books.some((b) => b.courseType.includes('选')),
+    [books],
+  )
 
-  const [mode, setMode] = useState<OrderMode>(() => myOrder.mode ?? 'all')
+  const [mode, setMode] = useState<OrderMode>(
+    () => myOrder.mode ?? (hasElectives ? 'partial' : 'all'),
+  )
   const [partialIds, setPartialIds] = useState<Set<string>>(() => {
     const init = new Set(myOrder.bookIds)
     for (const id of mandatoryIds) init.add(id)
@@ -68,11 +74,11 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
 
   // Sync draft state when switching campaign or after server update
   useEffect(() => {
-    setMode(myOrder.mode ?? 'all')
+    setMode(myOrder.mode ?? (hasElectives ? 'partial' : 'all'))
     const next = new Set(myOrder.bookIds)
     for (const id of mandatoryIds) next.add(id)
     setPartialIds(next)
-  }, [campaign.id, myOrder.submittedAt, myOrder.mode, myOrder.bookIds, mandatoryIds])
+  }, [campaign.id, myOrder.submittedAt, myOrder.mode, myOrder.bookIds, mandatoryIds, hasElectives])
 
   function isBookChecked(bookId: string): boolean {
     if (mandatoryIds.has(bookId)) return true
@@ -83,6 +89,7 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
 
   function handleSelectMode(nextMode: OrderMode) {
     if (isLockedForStudent) return
+    if (nextMode === 'all' && hasElectives) return
     if (nextMode === 'partial' && mode === 'all' && !myOrder.responded) {
       setPartialIds(new Set(books.map((b) => b.id)))
     }
@@ -187,17 +194,18 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
         </div>
       )}
 
-      {/* Compact 3-Mode Bar: all / partial / none */}
+      {/* Compact 3-Mode Bar: all (disabled if electives) / partial / none */}
       <section className="tb-card tb-mode-bar" aria-label="选书方式">
         <div className="tb-mode-bar-left">
           <span className="tb-section-title">订购方式</span>
           {myOrder.responded ? (
             <span className="tb-tag tb-tag-green">
-              {ORDER_MODE_LABELS[myOrder.mode ?? 'all']} · {myOrder.bookIds.length} 本
+              {ORDER_MODE_LABELS[myOrder.mode ?? 'partial']} · {myOrder.bookIds.length} 本
             </span>
           ) : (
-            <span className="tb-tag tb-tag-muted">未表态</span>
+            <span className="tb-tag tb-tag-muted">未填报</span>
           )}
+          {hasElectives && <span className="tb-tag tb-tag-blue">含选修 · 禁用全订防误买</span>}
           {mandatoryIds.size > 0 && mode === 'none' && (
             <span className="tb-tag tb-tag-amber">含 {mandatoryIds.size} 本统一必订</span>
           )}
@@ -206,13 +214,19 @@ export function SelectionPanel({ campaign, onPreview, onEditBook }: Props) {
         <div className="tb-mode-seg" role="radiogroup" aria-label="选书模式">
           {MODES.map((opt) => {
             const active = mode === opt.value
+            const disabled = isLockedForStudent || (opt.value === 'all' && hasElectives)
             return (
               <button
                 key={opt.value}
                 type="button"
                 role="radio"
                 aria-checked={active}
-                disabled={isLockedForStudent}
+                disabled={disabled}
+                title={
+                  opt.value === 'all' && hasElectives
+                    ? '本批次含选修教材，已禁用「全部订」以防误买'
+                    : undefined
+                }
                 className={`tb-mode-seg-btn ${active ? 'is-active' : ''}`}
                 onClick={() => handleSelectMode(opt.value)}
               >

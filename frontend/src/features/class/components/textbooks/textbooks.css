@@ -1000,13 +1000,18 @@
 }
 
 .tb-progress-wrap {
-  padding: 10px 18px 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 18px;
   border-top: 1px solid var(--color-border);
   background: var(--color-bg-subtle);
 }
 
 .tb-progress-track {
   display: flex;
+  flex: 1;
+  min-width: 100px;
   height: 7px;
   border-radius: 999px;
   overflow: hidden;
@@ -1025,8 +1030,9 @@
 
 .tb-progress-legend {
   display: flex;
+  align-items: center;
   gap: 14px;
-  margin-top: 6px;
+  flex-shrink: 0;
   font-size: 11px;
   color: var(--color-text-muted);
 }
@@ -1055,16 +1061,51 @@
 /* === Student Payment Card === */
 
 .tb-student-pay {
-  padding: 18px;
+  padding: 16px 18px;
+}
+
+.tb-student-pay-compact {
+  padding: 14px 18px;
 }
 
 .tb-student-pay-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--color-border);
+}
+
+.tb-student-pay-head.is-single-row,
+.tb-pickup-head.is-single-row {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.tb-inline-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.tb-inline-meta {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.tb-label-row {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tb-label-row small {
+  font-size: 11.5px;
+  font-weight: 400;
 }
 
 .tb-pay-exempt {
@@ -1737,23 +1778,47 @@
   padding: 9px 10px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  background: var(--color-bg-subtle);
+  background: var(--color-bg);
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
   cursor: pointer;
-  transition: background var(--transition), border-color var(--transition), color var(--transition);
+  transition:
+    background var(--transition),
+    border-color var(--transition),
+    color var(--transition),
+    box-shadow var(--transition);
 }
 
-.tb-stage-step:hover:not(:disabled) {
-  border-color: var(--line-strong);
+.tb-stage-step:not(.is-active):hover:not(:disabled) {
+  border-color: rgba(15, 123, 108, 0.45);
+  background: #fcfcfb;
   color: var(--color-text);
+  box-shadow: 0 1px 4px rgba(15, 15, 15, 0.05);
+}
+
+.tb-stage-step:not(.is-active):hover:not(:disabled) .tb-stage-num {
+  background: var(--tag-tools-bg);
+  color: var(--cat-tools);
 }
 
 .tb-stage-step.is-active {
-  border-color: var(--color-text);
-  background: var(--color-text);
-  color: var(--color-bg);
+  border-color: var(--cat-tools);
+  background: var(--cat-tools);
+  color: #ffffff;
   font-weight: 600;
+  box-shadow: 0 1px 4px rgba(15, 123, 108, 0.22);
+}
+
+.tb-stage-step.is-active:hover:not(:disabled) {
+  border-color: #0c685b;
+  background: #0c685b;
+  color: #ffffff;
+}
+
+.tb-stage-step:focus-visible {
+  outline: 2px solid var(--cat-tools);
+  outline-offset: 2px;
 }
 
 .tb-stage-num {
@@ -1762,12 +1827,15 @@
   width: 18px;
   height: 18px;
   border-radius: 999px;
-  background: rgba(120, 119, 116, 0.14);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
   font-size: 11px;
+  transition: background var(--transition), color var(--transition);
 }
 
 .tb-stage-step.is-active .tb-stage-num {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
 }
 
 .tb-sticky-col {

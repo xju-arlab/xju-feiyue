@@ -277,28 +277,41 @@ export function PaymentPanel({ campaign, onPreview, onOpenBatchPrices }: Props) 
       </section>
 
       {/* Student Payment Panel */}
-      <section className="tb-card tb-student-pay" aria-label="我的缴费">
-        <div className="tb-student-pay-head">
-          <div>
+      <section
+        className={`tb-card tb-student-pay ${myOrder.bookIds.length === 0 ? 'tb-student-pay-compact' : ''}`}
+        aria-label="我的缴费"
+      >
+        <div
+          className={`tb-student-pay-head ${myOrder.bookIds.length === 0 ? 'is-single-row' : ''}`}
+        >
+          <div className="tb-inline-head">
             <h2 className="tb-section-title">
               <Receipt size={16} aria-hidden />
               我的教材费结算
             </h2>
-            <p className="tb-section-sub">
-              已订购 <strong className="tb-mono">{myOrder.bookIds.length}</strong> 本教材
-              {myOrder.paymentVerifiedAt
-                ? ` · 核销于 ${formatDateTime(myOrder.paymentVerifiedAt)}`
-                : myOrder.paymentSubmittedAt
-                  ? ` · 凭证提交于 ${formatDateTime(myOrder.paymentSubmittedAt)}`
-                  : ''}
-            </p>
+            <span className="tb-inline-meta">
+              {myOrder.bookIds.length === 0 ? (
+                '暂未订购，无需缴费'
+              ) : (
+                <>
+                  已订 <strong className="tb-mono">{myOrder.bookIds.length}</strong> 本
+                  {myOrder.paymentVerifiedAt
+                    ? ` · 核销于 ${formatDateTime(myOrder.paymentVerifiedAt)}`
+                    : myOrder.paymentSubmittedAt
+                      ? ` · 提交于 ${formatDateTime(myOrder.paymentSubmittedAt)}`
+                      : ''}
+                </>
+              )}
+            </span>
           </div>
-          <span className={`tb-tag tb-tag-${myStatusMeta.tone}`}>{myStatusMeta.label}</span>
+          <span
+            className={`tb-tag tb-tag-${myOrder.bookIds.length === 0 ? 'subtle' : myStatusMeta.tone}`}
+          >
+            {myOrder.bookIds.length === 0 ? '无需缴费' : myStatusMeta.label}
+          </span>
         </div>
 
-        {myOrder.bookIds.length === 0 ? (
-          <p className="tb-muted tb-pay-exempt">你本次未订购教材，无需缴费。</p>
-        ) : (
+        {myOrder.bookIds.length > 0 && (
           <div className="tb-pay-grid">
             {/* Left column: amount, copy actions, QR & direct jump */}
             <div className="tb-pay-left">
@@ -564,12 +577,7 @@ export function PaymentPanel({ campaign, onPreview, onOpenBatchPrices }: Props) 
       {canManage && (
         <section className="tb-card tb-console-section" aria-label="班委收款对账台">
           <div className="tb-console-head">
-            <div>
-              <h2 className="tb-section-title">班委收款对账台</h2>
-              <p className="tb-section-sub">
-                核对付款截图、录单价并一键确认收款，顶部「目前已收款」将实时刷新。
-              </p>
-            </div>
+            <h2 className="tb-section-title">班委收款对账台</h2>
 
             <div className="tb-console-actions">
               <input

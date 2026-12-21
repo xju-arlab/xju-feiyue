@@ -649,6 +649,14 @@ async def test_mode_none_without_mandatory_is_exempt(client, class_setup):
     assert my_order["payableAmount"] == 0.0
     assert my_order["paymentStatus"] == "exempt"
 
+    # Adding an elective book disables student mode="all" to prevent mis-ordering
+    await add_book(client, cid, title="具身智能导论", courseName="具身智能", courseType="选修")
+    r_elective_all = await client.put(
+        f"{ROOT}/{cid}/my-order", json={"mode": "all"}, headers=auth(MEMBER1_SID)
+    )
+    assert r_elective_all.status_code == 400
+    assert "选修" in r_elective_all.json()["detail"]
+
     # Student with 0 books cannot submit payment proof
     pay = await client.post(
         f"{ROOT}/{cid}/my-payment",
@@ -1091,7 +1099,7 @@ async def test_cxg_sync_payload_and_csv_exports(client, class_setup):
         rows = list(csv.reader(io.StringIO(res.content.decode("utf-8-sig"))))
         assert len(rows) >= 5
         if kind == "selection":
-            assert rows[0][:4] == ["学号", "姓名", "表态", "订购本数"]
+            assert rows[0][:4] == ["学号", "姓名", "选书状态", "订购本数"]
             m2_row = next(r for r in rows if r and r[0] == MEMBER2_SID)
             assert m2_row[2] == "部分订" and m2_row[3] == "1"
             assert m2_row[4] == "√" and m2_row[5] == ""
