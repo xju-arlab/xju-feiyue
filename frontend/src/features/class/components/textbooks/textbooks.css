@@ -735,11 +735,14 @@
   grid-template-columns: 20px auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 14px;
-  padding: 13px 10px;
+  padding: 13px 12px;
   background: var(--color-bg);
   cursor: pointer;
   user-select: none;
-  transition: background var(--transition);
+  transition:
+    background var(--transition),
+    color var(--transition),
+    opacity var(--transition);
 }
 
 .tb-book-card + .tb-book-card {
@@ -750,16 +753,35 @@
   cursor: default;
 }
 
-.tb-book-card:not(.is-disabled):hover {
-  background: var(--color-bg-subtle);
-}
-
 .tb-book-card.is-selected {
-  background: rgba(55, 53, 47, 0.022);
+  background: var(--color-bg);
+  box-shadow: inset 2px 0 0 var(--color-text);
 }
 
 .tb-book-card.is-selected:not(.is-disabled):hover {
+  background: #fcfcfb;
+}
+
+.tb-book-card.is-unselected {
   background: var(--color-bg-subtle);
+}
+
+.tb-book-card.is-unselected .tb-book-title,
+.tb-book-card.is-unselected .tb-price-main {
+  color: var(--color-text-muted);
+}
+
+.tb-book-card.is-unselected .tb-cover-thumb {
+  opacity: 0.72;
+  transition: opacity var(--transition);
+}
+
+.tb-book-card.is-unselected:not(.is-disabled):hover {
+  background: var(--bg-hover);
+}
+
+.tb-book-card.is-unselected:not(.is-disabled):hover .tb-cover-thumb {
+  opacity: 0.92;
 }
 
 .tb-book-card:focus-visible {
