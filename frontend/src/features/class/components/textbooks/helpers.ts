@@ -98,26 +98,41 @@ export function resolveUploadedUrl(url: string | null | undefined): string | nul
   return resolveAssetUrl(url)
 }
 
+function deriveThumbUrl(resolvedUrl: string): string {
+  if (
+    resolvedUrl.includes('/uploads/textbooks/') &&
+    /\.webp($|\?)/i.test(resolvedUrl) &&
+    !/_thumb\.webp($|\?)/i.test(resolvedUrl)
+  ) {
+    return resolvedUrl.replace(/\.webp($|\?)/i, '_thumb.webp$1')
+  }
+  return resolvedUrl
+}
+
 /**
  * Resolve book cover image:
- * - actualCoverUrl (uploaded to Feiyue backend) -> resolveAssetUrl
- * - officialCoverUrl (external Changxianggu CDN https://oss0-cdn.changxianggu.com/...) -> keep direct!
+ * - actualCoverUrl / cached officialCoverUrl (/uploads/textbooks/...) -> resolveAssetUrl + WebP thumb
+ * - legacy external Changxianggu CDN -> upgrade http:// to https://
  */
 export function resolveBookCover(book: Pick<TextbookBook, 'actualCoverUrl' | 'officialCoverUrl'>): {
   url: string | null
+  thumbUrl: string | null
   isActual: boolean
 } {
   if (book.actualCoverUrl) {
-    return { url: resolveAssetUrl(book.actualCoverUrl), isActual: true }
+    const full = resolveAssetUrl(book.actualCoverUrl)
+    return { url: full, thumbUrl: deriveThumbUrl(full), isActual: true }
   }
   if (book.officialCoverUrl) {
-    const u = book.officialCoverUrl
-    return {
-      url: u.startsWith('/uploads/') ? resolveAssetUrl(u) : u,
-      isActual: false,
+    const raw = book.officialCoverUrl
+    if (raw.includes('/uploads/textbooks/')) {
+      const full = resolveAssetUrl(raw)
+      return { url: full, thumbUrl: deriveThumbUrl(full), isActual: false }
     }
+    const safeUrl = raw.startsWith('http://') ? `https://${raw.slice(7)}` : raw
+    return { url: safeUrl, thumbUrl: safeUrl, isActual: false }
   }
-  return { url: null, isActual: false }
+  return { url: null, thumbUrl: null, isActual: false }
 }
 
 export async function copyText(text: string, successMessage: string): Promise<boolean> {

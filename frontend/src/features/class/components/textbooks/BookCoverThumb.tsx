@@ -18,16 +18,19 @@ export function BookCoverThumb({
   showSourceBadge = false,
   onPreview,
 }: Props) {
-  const { url, isActual } = resolveBookCover(book)
+  const { url, thumbUrl, isActual } = resolveBookCover(book)
+  const [useFullFallback, setUseFullFallback] = useState(false)
   const [failed, setFailed] = useState(false)
 
   useEffect(() => {
+    setUseFullFallback(false)
     setFailed(false)
-  }, [url])
+  }, [url, thumbUrl])
 
-  const hasImage = Boolean(url) && !failed
+  const displaySrc = useFullFallback ? url : (thumbUrl ?? url)
+  const hasImage = Boolean(displaySrc && url) && !failed
 
-  if (!hasImage || !url) {
+  if (!hasImage || !url || !displaySrc) {
     return (
       <div
         className={`tb-cover-thumb tb-cover-${size} tb-cover-placeholder`}
@@ -51,17 +54,24 @@ export function BookCoverThumb({
           url,
           title: book.title,
           badge: badgeText,
-          downloadName: `${book.title}-封面.jpg`,
+          downloadName: `${book.title}-封面.webp`,
         })
       }}
       title={`查看大图（${badgeText}）`}
       aria-label={`查看 ${book.title} 封面大图`}
     >
       <img
-        src={url}
+        src={displaySrc}
         alt={book.title}
         loading="lazy"
-        onError={() => setFailed(true)}
+        decoding="async"
+        onError={() => {
+          if (!useFullFallback && thumbUrl && thumbUrl !== url) {
+            setUseFullFallback(true)
+          } else {
+            setFailed(true)
+          }
+        }}
         className="tb-cover-img"
       />
       <span className="tb-cover-zoom" aria-hidden>

@@ -450,7 +450,7 @@ async def test_sync_cxg_idempotency_preserves_prices_covers_and_orders(client, c
     )
     assert r_cov.status_code == 200
     saved_cover_url = r_cov.json()["books"][0]["actualCoverUrl"]
-    assert saved_cover_url is not None and saved_cover_url.endswith(".jpg")
+    assert saved_cover_url is not None and saved_cover_url.endswith(".webp")
 
     await client.put(
         f"{ROOT}/{cid}/my-order", json={"mode": "all"}, headers=auth(MEMBER1_SID)
@@ -931,7 +931,12 @@ async def test_actual_cover_and_pickup_verification(client, class_setup):
         headers=auth(),
     )
     assert r_cov.status_code == 200
-    assert r_cov.json()["books"][0]["actualCoverUrl"].endswith(".png")
+    actual_url = r_cov.json()["books"][0]["actualCoverUrl"]
+    assert actual_url is not None and actual_url.endswith(".webp")
+    # Companion WebP thumbnail should exist beside the full WebP image
+    rel = actual_url.split("/uploads/textbooks/", 1)[1]
+    assert (svc.UPLOAD_ROOT / rel).is_file()
+    assert (svc.UPLOAD_ROOT / rel.replace(".webp", "_thumb.webp")).is_file()
 
     # Missing bookId when pickupAll=False -> 400; non-ordered book -> 404
     assert (

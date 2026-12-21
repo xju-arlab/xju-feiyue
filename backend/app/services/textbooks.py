@@ -2,16 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
 import csv
+import hashlib
 import io
+import logging
 import secrets
 import time
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import urlparse
 from uuid import uuid4
 
+import httpx
 from fastapi import HTTPException, UploadFile
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -48,6 +53,10 @@ from app.services.auth import is_admin
 from app.settings import settings
 
 UPLOAD_ROOT = Path(__file__).resolve().parents[2] / "uploads" / "textbooks"
+_log = logging.getLogger("xju_feiyue.textbooks")
+ALLOWED_COVER_HOST_SUFFIXES = (".changxianggu.com", "changxianggu.com")
+COVER_FULL_MAX_SIZE = (900, 1280)
+COVER_THUMB_MAX_SIZE = (220, 300)
 ALLOWED_IMAGE_TYPES = {
     "image/png": ".png",
     "image/jpeg": ".jpg",
@@ -567,7 +576,12 @@ async def sync_from_cxg(
     existing_books = await _load_books(db, campaign.id)
     by_col_key = {b.cxg_col_key: b for b in existing_books if b.cxg_col_key}
 
-    for idx, item in enumerate(body.books):
+    # Concurrently fetch & convert external Changxianggu covers into local WebP + thumb.
+    cached_covers = await asyncio.gather(
+        *(cache_external_cover(class_id, item.official_cover_url) for item in body.books)
+    )
+
+    for idx, (item, cached_cover_url) in enumerate(zip(body.books, cached_covers, strict=True)):
         existing = by_col_key.get(item.cxg_col_key)
         disc = infer_discount_rate(item.course_name, item.title, item.discount_rate)
         if existing is None:
@@ -587,7 +601,7 @@ async def sync_from_cxg(
                 publisher=item.publisher.strip(),
                 author=item.author.strip(),
                 edition=item.edition.strip(),
-                official_cover_url=item.official_cover_url,
+                official_cover_url=cached_cover_url,
                 sample_pdf_url=item.sample_pdf_url,
                 estimated_price=item.estimated_price,
                 discount_rate=disc,
@@ -612,8 +626,8 @@ async def sync_from_cxg(
                 existing.author = item.author.strip()
             if item.edition.strip():
                 existing.edition = item.edition.strip()
-            if item.official_cover_url:
-                existing.official_cover_url = item.official_cover_url
+            if cached_cover_url:
+                existing.official_cover_url = cached_cover_url
             if item.sample_pdf_url:
                 existing.sample_pdf_url = item.sample_pdf_url
             existing.estimated_price = item.estimated_price
@@ -828,10 +842,109 @@ async def _save_validated_image(file: UploadFile, subdir: str, prefix: str) -> s
     return f"{settings.public_base_url.rstrip('/')}/uploads/textbooks/{subdir}/{fname}"
 
 
+def _save_webp_cover_pair_sync(data: bytes, subdir: str, stem: str) -> str:
+    """Decode image bytes, normalize EXIF orientation, and write full + thumb WebP files."""
+    with Image.open(io.BytesIO(data)) as raw:
+        fmt = raw.format
+        if fmt not in ALLOWED_PIL_FORMATS:
+            raise ValueError(f"unsupported image format: {fmt}")
+        img = ImageOps.exif_transpose(raw)
+        has_alpha = img.mode in ("RGBA", "LA") or (
+            img.mode == "P" and "transparency" in img.info
+        )
+        converted = img.convert("RGBA" if has_alpha else "RGB")
+
+    target_dir = UPLOAD_ROOT / subdir
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    full_img = converted.copy()
+    full_img.thumbnail(COVER_FULL_MAX_SIZE, Image.Resampling.LANCZOS)
+    full_path = target_dir / f"{stem}.webp"
+    full_img.save(full_path, format="WEBP", quality=84, method=4)
+
+    thumb_img = converted.copy()
+    thumb_img.thumbnail(COVER_THUMB_MAX_SIZE, Image.Resampling.LANCZOS)
+    thumb_path = target_dir / f"{stem}_thumb.webp"
+    thumb_img.save(thumb_path, format="WEBP", quality=80, method=4)
+
+    return f"{settings.public_base_url.rstrip('/')}/uploads/textbooks/{subdir}/{stem}.webp"
+
+
+def _is_allowed_external_cover_url(url: str) -> bool:
+    try:
+        parsed = urlparse(url)
+    except ValueError:
+        return False
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        return False
+    host = parsed.hostname.lower()
+    return any(
+        host == suffix or (suffix.startswith(".") and host.endswith(suffix))
+        for suffix in ALLOWED_COVER_HOST_SUFFIXES
+    )
+
+
+async def cache_external_cover(class_id: int, url: str | None) -> str | None:
+    """Fetch a Changxianggu official cover once and persist resized local WebP + thumb."""
+    if not url:
+        return None
+    cleaned = url.strip()
+    if not cleaned or "/uploads/textbooks/" in cleaned:
+        return cleaned or None
+    if not _is_allowed_external_cover_url(cleaned):
+        return cleaned
+
+    https_url = "https://" + cleaned[7:] if cleaned.startswith("http://") else cleaned
+    stem = hashlib.sha1(https_url.encode("utf-8")).hexdigest()[:16]
+    subdir = f"{class_id}/official"
+    target_dir = UPLOAD_ROOT / subdir
+    if (target_dir / f"{stem}.webp").is_file() and (target_dir / f"{stem}_thumb.webp").is_file():
+        return f"{settings.public_base_url.rstrip('/')}/uploads/textbooks/{subdir}/{stem}.webp"
+
+    headers = {
+        "Referer": "https://www.changxianggu.com/",
+        "User-Agent": (
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+        ),
+    }
+    candidates = [https_url] if https_url == cleaned else [https_url, cleaned]
+    try:
+        async with httpx.AsyncClient(timeout=12.0, follow_redirects=True) as client:
+            data: bytes | None = None
+            for candidate in candidates:
+                resp = await client.get(candidate, headers=headers)
+                if resp.status_code == 200 and resp.content and len(resp.content) <= MAX_IMAGE_BYTES:
+                    data = resp.content
+                    break
+            if not data:
+                return https_url
+        return await asyncio.to_thread(_save_webp_cover_pair_sync, data, subdir, stem)
+    except Exception as exc:  # cover caching is best-effort
+        _log.warning("Failed to cache cover %s: %s", https_url, exc)
+        return https_url
+
+
 async def save_book_actual_cover(
     db: AsyncSession, class_id: int, book: TextbookBook, file: UploadFile
 ) -> str:
-    url = await _save_validated_image(file, f"{class_id}/covers", book.id[:12])
+    content_type = (file.content_type or "").lower()
+    if (
+        content_type
+        and content_type not in ALLOWED_IMAGE_TYPES
+        and content_type != "application/octet-stream"
+    ):
+        raise HTTPException(status_code=400, detail="仅支持 png / jpg / webp 图片")
+    data = await file.read(MAX_IMAGE_BYTES + 1)
+    if not data:
+        raise HTTPException(status_code=400, detail="图片文件为空")
+    if len(data) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=400, detail="图片不能超过 10 MB")
+    stem = f"{book.id[:12]}-{int(time.time())}-{secrets.token_hex(4)}"
+    try:
+        url = await asyncio.to_thread(_save_webp_cover_pair_sync, data, f"{class_id}/covers", stem)
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as e:
+        raise HTTPException(status_code=400, detail="仅支持有效的 png / jpg / webp 图片") from e
     book.actual_cover_url = url
     await db.commit()
     return url
