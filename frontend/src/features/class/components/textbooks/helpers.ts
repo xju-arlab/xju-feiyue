@@ -61,33 +61,41 @@ export function formatDiscountLabel(rate: number): string {
   return pct % 10 === 0 ? `${pct / 10} 折` : `${pct} 折`
 }
 
+const BEIJING_OFFSET_MS = 8 * 60 * 60 * 1000
+
+/** 始终按北京时间 (UTC+8) 格式化展示，不受用户设备本地时区影响。 */
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return ''
-  const d = new Date(iso)
-  if (!Number.isFinite(d.getTime())) return ''
-  const m = d.getMonth() + 1
-  const day = d.getDate()
-  const hh = String(d.getHours()).padStart(2, '0')
-  const mm = String(d.getMinutes()).padStart(2, '0')
+  const raw = new Date(iso)
+  if (!Number.isFinite(raw.getTime())) return ''
+  const bj = new Date(raw.getTime() + BEIJING_OFFSET_MS)
+  const m = bj.getUTCMonth() + 1
+  const day = bj.getUTCDate()
+  const hh = String(bj.getUTCHours()).padStart(2, '0')
+  const mm = String(bj.getUTCMinutes()).padStart(2, '0')
   return `${m}月${day}日 ${hh}:${mm}`
 }
 
+/** 将服务端 UTC 时间转成北京时间 (UTC+8) 的 datetime-local 字符串。 */
 export function toDatetimeLocalValue(iso: string | null | undefined): string {
   if (!iso) return ''
-  const d = new Date(iso)
-  if (!Number.isFinite(d.getTime())) return ''
-  const y = d.getFullYear()
-  const mo = String(d.getMonth() + 1).padStart(2, '0')
-  const da = String(d.getDate()).padStart(2, '0')
-  const hh = String(d.getHours()).padStart(2, '0')
-  const mm = String(d.getMinutes()).padStart(2, '0')
+  const raw = new Date(iso)
+  if (!Number.isFinite(raw.getTime())) return ''
+  const bj = new Date(raw.getTime() + BEIJING_OFFSET_MS)
+  const y = bj.getUTCFullYear()
+  const mo = String(bj.getUTCMonth() + 1).padStart(2, '0')
+  const da = String(bj.getUTCDate()).padStart(2, '0')
+  const hh = String(bj.getUTCHours()).padStart(2, '0')
+  const mm = String(bj.getUTCMinutes()).padStart(2, '0')
   return `${y}-${mo}-${da}T${hh}:${mm}`
 }
 
+/** 将 datetime-local 输入严格按北京时间 (+08:00) 解析为 ISO UTC 时间。 */
 export function fromDatetimeLocalValue(val: string): string | null {
   const trimmed = val.trim()
   if (!trimmed) return null
-  const d = new Date(trimmed)
+  const withTz = /([zZ]|[+-]\d{2}:\d{2})$/.test(trimmed) ? trimmed : `${trimmed}+08:00`
+  const d = new Date(withTz)
   if (!Number.isFinite(d.getTime())) return null
   return d.toISOString()
 }
